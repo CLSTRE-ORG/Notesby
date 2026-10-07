@@ -36,7 +36,6 @@
     "lint": "prettier --check .",
     "format": "prettier --write .",
     "validate": "tsx ./scripts/validate.ts",
-    "prepare:upstream": "tsx ./scripts/prepare-upstream.ts",
     "claude": "bash -c 'unset CLAUDE_CODE_USE_VERTEX ANTHROPIC_VERTEX_PROJECT_ID CLOUD_ML_REGION && dotenv run -q -- claude \"$@\"' --",
     "prepare": "husky"
   },
@@ -64,7 +63,7 @@
     "typescript": "^5.7.3"
   },
   "author": "Xavier Lawrence <XLawrence@clstre.com> (https://notesbyxavier.com)",
-  "homepage": "https://github.com/code-by-xavier/",
+  "homepage": "https://github.com/CLSTRE-ORG/Notesby",
   "bugs": {
     "url": "https://github.com/CLSTRE-ORG/Notesby/issues",
     "email": "support@clstre.com"
