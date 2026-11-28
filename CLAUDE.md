@@ -9,7 +9,7 @@ Brand: CLSTRE Ecosystem ([clstre.com](https://clstre.com))
 
 ## Architecture & Tech Stack
 
-- **Framework**: Astro 5 (Hybrid SSR with `@astrojs/node`, Port `4330`).
+- **Framework**: Astro 7 (Hybrid SSR with `@astrojs/node`, Port `4330`).
 - **Styling**: Vanilla CSS & SCSS (`$primary-accent: #075aaa`). Zero Tailwind or heavy utility frameworks.
 - **Database**: PostgreSQL (Cloud SQL `db-f1-micro` in production; local container in development).
 - **ORM**: Drizzle ORM (Type-safe, compiles to raw SQL).

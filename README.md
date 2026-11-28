@@ -5,7 +5,7 @@
 > An open-source publishing platform where every post is a note. Built on [Astro](https://astro.build), [PostgreSQL](https://www.postgresql.org), and [Drizzle ORM](https://orm.drizzle.team), engineered for sovereign deployment on [Google Cloud Platform](https://cloud.google.com).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Framework: Astro 5](https://img.shields.io/badge/Framework-Astro_5-orange.svg)](https://astro.build)
+[![Framework: Astro 7](https://img.shields.io/badge/Framework-Astro_7-orange.svg)](https://astro.build)
 [![Database: PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL_Cloud_SQL-336791.svg)](https://www.postgresql.org)
 [![ORM: Drizzle](https://img.shields.io/badge/ORM-Drizzle_ORM-C5F74F.svg)](https://orm.drizzle.team)
 [![Ecosystem: CLSTRE](https://img.shields.io/badge/Ecosystem-CLSTRE-075aaa.svg)](https://clstre.com)
@@ -158,7 +158,7 @@ Similar to downloading open-source creative suites like **Inkscape**:
 
 | Layer         | Technology                                                                   |
 | :------------ | :--------------------------------------------------------------------------- |
-| **Framework** | [Astro 5](https://astro.build) (Hybrid SSR with `@astrojs/node`)             |
+| **Framework** | [Astro 7](https://astro.build) (Hybrid SSR with `@astrojs/node`)             |
 | **Database**  | [PostgreSQL](https://www.postgresql.org) on Google Cloud SQL (`db-f1-micro`) |
 | **ORM**       | [Drizzle ORM](https://orm.drizzle.team)                                      |
 | **Styles**    | Vanilla CSS & SCSS Custom Properties (`#075aaa` brand blue)                  |

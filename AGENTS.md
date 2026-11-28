@@ -49,7 +49,7 @@ Any AI developer working on Notesby must adhere to the following architectural d
 
 | Layer              | Technology                               | Decision & Rationale                                                                                                                 |
 | :----------------- | :--------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| **Framework**      | **Astro 5**                              | Hybrid SSR with `@astrojs/node`. Reader pages are statically pre-rendered & edge-cached; admin & APIs run dynamically.               |
+| **Framework**      | **Astro 7**                              | Hybrid SSR with `@astrojs/node`. Reader pages are statically pre-rendered & edge-cached; admin & APIs run dynamically.               |
 | **Styling**        | **Vanilla CSS & SCSS**                   | Clean CSS custom properties, no heavy utility frameworks (Tailwind avoided). Brand blue: `#075aaa`.                                  |
 | **Database**       | **PostgreSQL (Cloud SQL `db-f1-micro`)** | Open-source relational standard. Capacity: 50,000–100,000+ articles without upgrading.                                               |
 | **ORM**            | **Drizzle ORM**                          | Type-safe, zero runtime overhead, compiles to raw SQL, instantaneous container boot.                                                 |

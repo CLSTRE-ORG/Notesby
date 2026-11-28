@@ -8,9 +8,9 @@
 
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { users, siteSettings } from '@/db/schema';
-import { validatePassword } from '@/lib/password-policy';
+import { users, siteSettings, sessions } from '@/db/schema';
 import { hashPassword } from '@/lib/auth';
+import { validatePassword } from '@/lib/password-policy';
 
 async function rescue() {
   const args = process.argv.slice(2);
@@ -66,6 +66,9 @@ async function rescue() {
       updatedAt: new Date(),
     })
     .where(eq(users.id, targetUser.id));
+
+  // Revoke every active session so a compromised login cannot outlive the reset
+  await db.delete(sessions).where(eq(sessions.userId, targetUser.id));
 
   // Ensure site settings is marked completed
   await db

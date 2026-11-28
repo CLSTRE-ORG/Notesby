@@ -27,7 +27,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **Password policy** — minimum is now **12 characters** (maximum 128) for setup and CLI scripts. Existing passwords keep working.
+- **Framework upgrade** — Astro 5 → **Astro 7**, `@astrojs/node` 11, `@astrojs/mdx` 8; Node.js **22.12+** required (`.nvmrc` and `engines` added). The container now runs as the unprivileged `node` user.
+- **Homepage showcase** — optional generic callout ("industry gateway") with a headline, call-to-action and image, managed under Settings → Subscription.
+- **Database** — indexes on sessions and notes, connection recycling and a 15 s statement timeout.
+- **API is default-deny** — every `/api/*` route requires a session unless explicitly allow-listed in middleware; request paths are normalised before guard checks; a CSP baseline (`frame-ancestors`, `form-action`) and short CDN caching of public pages were added.
+- **Password policy** — minimum is now **12 characters**, maximum **72 bytes** (bcrypt ignores anything longer) for setup and CLI scripts. Existing passwords keep working.
 - **Sign-in throttling** — blocks an IP + email pair after 5 failures (15 min) and only _slows_ an account under distributed attack, so an attacker cannot lock the real admin out.
 - **Sign Out** is now a `POST` form (a plain `GET` returns `405`).
 - **Cloud Build** files use `--update-env-vars` (merge) instead of `--set-env-vars` (replace) and set `APP_ENV`.
@@ -38,6 +42,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - Fixed stored XSS: raw HTML and `javascript:`/`data:` links in Markdown are now neutralised everywhere notes and legal pages render, and in the editor preview.
+- Password reset (`pnpm rescue:admin`) now revokes every active session for that account.
+- Request bodies are read with a streaming hard cap, so chunked uploads cannot exhaust memory.
 - Fixed `</script>` breakout in JSON-LD structured data.
 - Uploads are validated by content (magic bytes); SVGs containing scripts, handlers or external references are rejected; client filename and MIME are ignored; media responses are `nosniff` and sandboxed; wildcard CORS removed.
 - CSRF protection for all state-changing requests (same-origin check in middleware).

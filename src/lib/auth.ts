@@ -13,6 +13,9 @@ import { users, sessions, siteSettings, type User, type Session } from '@/db/sch
 export const SESSION_COOKIE_NAME = 'notesby_session';
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
+/** Session tokens are exactly 32 random bytes, hex encoded. Anything else is rejected before any DB work. */
+const TOKEN_RE = /^[0-9a-f]{64}$/;
+
 /**
  * Hash password securely with bcrypt
  */
@@ -84,7 +87,7 @@ export async function createSession(userId: string): Promise<Session> {
 export async function validateSession(
   token: string
 ): Promise<{ user: User; session: Session } | null> {
-  if (!token || typeof token !== 'string' || token.length > 256) return null;
+  if (!token || typeof token !== 'string' || !TOKEN_RE.test(token)) return null;
 
   const now = new Date();
   const result = await db
@@ -108,7 +111,7 @@ export async function validateSession(
  * Invalidate a session token on logout
  */
 export async function invalidateSession(token: string): Promise<void> {
-  if (!token) return;
+  if (!token || !TOKEN_RE.test(token)) return;
   await db.delete(sessions).where(eq(sessions.token, hashToken(token)));
 }
 

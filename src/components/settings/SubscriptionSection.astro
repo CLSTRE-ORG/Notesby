@@ -7,14 +7,21 @@
 // ============================================================
 
 import Icon from '@/components/Icon.astro';
-import { ROUTES } from '@/links';
 import type { ResolvedSiteSettings } from '@/lib/settings';
 
 interface Props {
   settings: ResolvedSiteSettings;
+  defaults: ResolvedSiteSettings;
 }
 
-const { settings } = Astro.props;
+const { settings, defaults } = Astro.props;
+
+const PLACEHOLDER_IMAGE = '/images/showcase-placeholder.svg';
+const hasCustomShowcase =
+  Boolean(settings.showcaseImage) &&
+  settings.showcaseImage !== PLACEHOLDER_IMAGE &&
+  settings.showcaseImage !== '/images/showcase-graphic.svg';
+const previewImage = hasCustomShowcase ? settings.showcaseImage : PLACEHOLDER_IMAGE;
 ---
 
 <section class="settings-card" id="subscription-settings">
@@ -23,14 +30,10 @@ const { settings } = Astro.props;
       <Icon name="mail" size={18} />
     </div>
     <div>
-      <h2 class="settings-card__title">Email Subscription</h2>
+      <h2 class="settings-card__title">Audience Engagement &amp; Showcase</h2>
       <p class="settings-card__desc">
-        Configure the subscription section, popup copy, and confirmation page messaging. Social
-        links on the confirmation page come from{' '}
-        <a href={ROUTES.ADMIN.SETTINGS_SEO} class="settings-inline-link">
-          SEO &amp; Social Profiles
-        </a>
-        .
+        Configure your email subscription form, and optionally a showcase banner promoting your
+        software, products, projects, or services. The two can be shown together or on their own.
       </p>
     </div>
   </div>
@@ -40,9 +43,12 @@ const { settings } = Astro.props;
     <div class="form-group form-group--toggle">
       <div class="toggle-label-wrap">
         <label for="subscriptionEnabled" class="form-label form-label--inline">
-          Enable subscription section &amp; popup
+          Enable email subscription form &amp; popup
         </label>
-        <p class="form-help">Disabling this hides all subscribe UI from your public site.</p>
+        <p class="form-help">
+          When enabled, readers see the email opt-in form. Turning it off hides the form and popup.
+          The Showcase Banner below is controlled separately.
+        </p>
       </div>
       <label class="toggle-switch" aria-label="Enable email subscription">
         <input
@@ -75,7 +81,7 @@ const { settings } = Astro.props;
           name="subscriptionSectionHeadline"
           class="form-input"
           value={settings.subscriptionSectionHeadline}
-          placeholder="Stay in the loop."
+          placeholder={defaults.subscriptionSectionHeadline}
         />
       </div>
 
@@ -89,7 +95,7 @@ const { settings } = Astro.props;
           name="subscriptionSectionCtaLabel"
           class="form-input"
           value={settings.subscriptionSectionCtaLabel}
-          placeholder="Subscribe"
+          placeholder={defaults.subscriptionSectionCtaLabel}
         />
       </div>
     </div>
@@ -103,7 +109,7 @@ const { settings } = Astro.props;
         name="subscriptionSectionSubtext"
         class="form-textarea form-textarea--short"
         rows="2"
-        placeholder="No noise. Just essays and ideas worth reading — straight to your inbox."
+        placeholder={defaults.subscriptionSectionSubtext}
       >{settings.subscriptionSectionSubtext}</textarea>
     </div>
 
@@ -142,7 +148,7 @@ const { settings } = Astro.props;
           name="subscriptionPopupHeadline"
           class="form-input"
           value={settings.subscriptionPopupHeadline}
-          placeholder="Before you go…"
+          placeholder={defaults.subscriptionPopupHeadline}
         />
       </div>
     </div>
@@ -156,7 +162,7 @@ const { settings } = Astro.props;
         name="subscriptionPopupSubtext"
         class="form-textarea form-textarea--short"
         rows="2"
-        placeholder="Get the next essay delivered to your inbox. Join readers who think deeply."
+        placeholder={defaults.subscriptionPopupSubtext}
       >{settings.subscriptionPopupSubtext}</textarea>
     </div>
 
@@ -181,7 +187,7 @@ const { settings } = Astro.props;
           name="subscriptionConfirmedHeadline"
           class="form-input"
           value={settings.subscriptionConfirmedHeadline}
-          placeholder="You're in."
+          placeholder={defaults.subscriptionConfirmedHeadline}
         />
       </div>
     </div>
@@ -195,14 +201,176 @@ const { settings } = Astro.props;
         name="subscriptionConfirmedSubtext"
         class="form-textarea form-textarea--short"
         rows="2"
-        placeholder="The next essay lands in your inbox. Follow along on social in the meantime."
+        placeholder={defaults.subscriptionConfirmedSubtext}
       >{settings.subscriptionConfirmedSubtext}</textarea>
       <p class="form-help">
-        Social media links shown below this come from{' '}
-        <a href={ROUTES.ADMIN.SETTINGS_SEO} class="settings-inline-link">
-          SEO &amp; Social Profiles
-        </a>
-        .
+        Social media links shown below this come from the <strong>SEO &amp; Social Profiles</strong>{' '}
+        section.
+      </p>
+    </div>
+
+    <hr class="settings-divider" />
+
+    <!-- Generic Showcase / Promotion Callout Block -->
+    <h3 class="settings-subheading">Generic Showcase Banner</h3>
+    <p class="form-help" style="margin-bottom: var(--spacing-lg);">
+      Displays a neat, high-impact rectangular card with a headline, subtext, call-to-action button,
+      and showcase cover graphic.
+    </p>
+
+    <!-- Showcase Section Toggle -->
+    <div class="form-group form-group--toggle">
+      <div class="toggle-label-wrap">
+        <label for="showcaseEnabled" class="form-label form-label--inline">
+          Enable Showcase Banner
+        </label>
+        <p class="form-help">
+          When turned on, displays the showcase banner across your home page and note footers,
+          whether or not the email subscription form is enabled.
+        </p>
+      </div>
+      <label class="toggle-switch" aria-label="Enable showcase banner">
+        <input
+          type="checkbox"
+          id="showcaseEnabled"
+          name="showcaseEnabled"
+          class="toggle-switch__input"
+          checked={settings.showcaseEnabled}
+        />
+        <span class="toggle-switch__track"></span>
+      </label>
+    </div>
+
+    <div class="form-grid form-grid--2">
+      <div class="form-group">
+        <label for="showcaseEyebrow" class="form-label">
+          Eyebrow Badge
+        </label>
+        <input
+          type="text"
+          id="showcaseEyebrow"
+          name="showcaseEyebrow"
+          class="form-input"
+          value={settings.showcaseEyebrow}
+          placeholder={defaults.showcaseEyebrow}
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="showcaseHeadline" class="form-label">
+          Showcase Headline
+        </label>
+        <input
+          type="text"
+          id="showcaseHeadline"
+          name="showcaseHeadline"
+          class="form-input"
+          value={settings.showcaseHeadline}
+          placeholder={defaults.showcaseHeadline}
+        />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="showcaseSubtext" class="form-label">
+        Showcase Subtext
+      </label>
+      <textarea
+        id="showcaseSubtext"
+        name="showcaseSubtext"
+        class="form-textarea form-textarea--short"
+        rows="2"
+        placeholder={defaults.showcaseSubtext}
+      >{settings.showcaseSubtext}</textarea>
+    </div>
+
+    <div class="form-grid form-grid--2">
+      <div class="form-group">
+        <label for="showcaseCtaLabel" class="form-label">
+          CTA Button Label
+        </label>
+        <input
+          type="text"
+          id="showcaseCtaLabel"
+          name="showcaseCtaLabel"
+          class="form-input"
+          value={settings.showcaseCtaLabel}
+          placeholder={defaults.showcaseCtaLabel}
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="showcaseCtaUrl" class="form-label">
+          CTA Destination URL
+        </label>
+        <input
+          type="text"
+          id="showcaseCtaUrl"
+          name="showcaseCtaUrl"
+          class="form-input"
+          value={settings.showcaseCtaUrl}
+          placeholder={defaults.showcaseCtaUrl}
+        />
+      </div>
+    </div>
+
+    <!-- Gateway Image Upload -->
+    <div class="form-group">
+      <label class="form-label">Gateway Image Visual</label>
+      <div class="media-upload-card" style="max-width: 380px; margin: 0 auto; width: 100%;">
+        <span class="media-upload-label">Card Cover Graphic</span>
+        <div class="media-upload-preview-wrap" style="width: 180px; height: 100px;">
+          <img
+            id="showcase-preview"
+            src={previewImage}
+            alt="Gateway Preview"
+            class="media-upload-img"
+            data-fallback={PLACEHOLDER_IMAGE}
+          />
+          <div id="showcase-loading" class="media-upload-loading" style="display: none;">
+            <div class="upload-mini-spinner"></div>
+          </div>
+        </div>
+        <input
+          type="hidden"
+          id="showcaseImage"
+          name="showcaseImage"
+          value={hasCustomShowcase ? settings.showcaseImage : ''}
+        />
+        <input
+          type="file"
+          id="showcase-file-input"
+          accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml"
+          class="visually-hidden"
+        />
+        <div class="media-btn-row">
+          <label
+            for="showcase-file-input"
+            id="upload-showcase-btn"
+            class="media-upload-btn"
+            role="button"
+            tabindex="0"
+          >
+            <Icon name="image" size={13} />
+            <span id="upload-showcase-btn-text">
+              {hasCustomShowcase ? 'Change Gateway Image' : 'Upload Gateway Image'}
+            </span>
+          </label>
+          <button
+            type="button"
+            id="remove-showcase-btn"
+            class="media-upload-btn media-upload-btn--danger"
+            title="Reset to Placeholder Graphic"
+            style={hasCustomShowcase ? '' : 'display: none;'}
+          >
+            <Icon name="trash" size={12} />
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+      <p class="form-help" style="text-align: center; margin-top: var(--spacing-xs);">
+        Upload a custom image to feature in the gateway card, or leave empty to use the clean
+        default placeholder graphic.
       </p>
     </div>
   </div>

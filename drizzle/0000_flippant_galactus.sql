@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS "site_settings" (
 	"subscription_popup_subtext" text,
 	"subscription_confirmed_headline" varchar(255),
 	"subscription_confirmed_subtext" text,
+	"showcase_enabled" boolean DEFAULT false,
+	"showcase_eyebrow" varchar(100),
+	"showcase_headline" varchar(255),
+	"showcase_subtext" text,
+	"showcase_cta_label" varchar(100),
+	"showcase_cta_url" varchar(500),
+	"showcase_image" text,
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -114,3 +121,11 @@ DO $$ BEGIN
     ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   END IF;
 END $$;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "notes_author_id_idx" ON "notes" USING btree ("author_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "notes_status_published_at_idx" ON "notes" USING btree ("status","published_at" DESC NULLS LAST);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "sessions_user_id_idx" ON "sessions" USING btree ("user_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");

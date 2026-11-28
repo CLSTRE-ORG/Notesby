@@ -9,7 +9,7 @@
 
 ## Core Stack
 
-- **Astro 5**: Hybrid SSR with `@astrojs/node` on port `4330`.
+- **Astro 7**: Hybrid SSR with `@astrojs/node` on port `4330`.
 - **Drizzle ORM & PostgreSQL**: Fast relational database, zero runtime overhead.
 - **SCSS / Vanilla CSS**: Design tokens with brand blue `#075aaa`. No Tailwind.
 - **Google Cloud Platform**: Turnkey Cloud Run + Cloud SQL + GCS. Zero Redis.

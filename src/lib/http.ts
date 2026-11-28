@@ -15,7 +15,7 @@ export const MAX_JSON_BYTES = 2 * 1024 * 1024; // 2 MB — generous for long ess
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   });
 }
 
@@ -35,15 +35,46 @@ export function isUuid(value: unknown): value is string {
 }
 
 /**
- * Parse a JSON object body. Returns null for malformed JSON, non-objects
- * (arrays, primitives, null) or oversized payloads.
+ * Read a request body as text with a HARD byte cap. Streams the body so a chunked request
+ * with no (or a lying) Content-Length can never buffer more than `maxBytes` in memory.
+ * Returns null when the body is missing or too large.
  */
-export async function readJsonObject(request: Request): Promise<Record<string, unknown> | null> {
-  const declared = Number(request.headers.get('content-length') || 0);
-  if (declared > MAX_JSON_BYTES) return null;
+export async function readBodyTextCapped(
+  request: Request,
+  maxBytes = MAX_JSON_BYTES
+): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/**
+ * Parse a JSON object body. Returns null for malformed JSON, non-objects
+ * (arrays, primitives, null), missing bodies or oversized payloads.
+ */
+export async function readJsonObject(
+  request: Request,
+  maxBytes = MAX_JSON_BYTES
+): Promise<Record<string, unknown> | null> {
   try {
-    const text = await request.text();
-    if (text.length > MAX_JSON_BYTES) return null;
+    const text = await readBodyTextCapped(request, maxBytes);
+    if (text === null) return null;
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return parsed as Record<string, unknown>;

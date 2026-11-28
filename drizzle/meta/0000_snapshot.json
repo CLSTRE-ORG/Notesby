@@ -150,7 +150,44 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "notes_author_id_idx": {
+          "name": "notes_author_id_idx",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notes_status_published_at_idx": {
+          "name": "notes_status_published_at_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "published_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "notes_author_id_users_id_fk": {
           "name": "notes_author_id_users_id_fk",
@@ -258,7 +295,38 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "sessions_user_id_idx": {
+          "name": "sessions_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_expires_at_idx": {
+          "name": "sessions_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
@@ -523,6 +591,49 @@
         },
         "subscription_confirmed_subtext": {
           "name": "subscription_confirmed_subtext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_enabled": {
+          "name": "showcase_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "showcase_eyebrow": {
+          "name": "showcase_eyebrow",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_headline": {
+          "name": "showcase_headline",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_subtext": {
+          "name": "showcase_subtext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_cta_label": {
+          "name": "showcase_cta_label",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_cta_url": {
+          "name": "showcase_cta_url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "showcase_image": {
+          "name": "showcase_image",
           "type": "text",
           "primaryKey": false,
           "notNull": false

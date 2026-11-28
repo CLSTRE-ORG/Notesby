@@ -405,12 +405,14 @@ export async function updateNote(
       const baseSlug = generateSlug(trimmedTitle).slice(0, 200);
       let candidateSlug = baseSlug;
       let counter = 1;
-      while (true) {
+      // Bounded: a runaway loop must never hang an auto-save request
+      while (counter < 50) {
         const conflict = await getNoteBySlug(candidateSlug);
         if (!conflict || conflict.id === id) break;
         candidateSlug = `${baseSlug}-${counter}`;
         counter++;
       }
+      if (counter >= 50) candidateSlug = `${baseSlug}-${Date.now().toString(36)}`;
       updatePayload.slug = candidateSlug;
     }
   }

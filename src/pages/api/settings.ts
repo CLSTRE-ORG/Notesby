@@ -130,8 +130,20 @@ export const PUT: APIRoute = async ({ request, locals }) => {
     textField('subscriptionPopupSubtext', 2000);
     textField('subscriptionConfirmedHeadline', 255);
     textField('subscriptionConfirmedSubtext', 2000);
+    // Homepage showcase / gateway callout
+    textField('showcaseEyebrow', 100);
+    textField('showcaseHeadline', 255);
+    textField('showcaseSubtext', 1000);
+    textField('showcaseCtaLabel', 100);
 
-    for (const key of ['authorAvatar', 'siteLogo', 'favicon', 'appleTouchIcon', 'ogImage']) {
+    for (const key of [
+      'authorAvatar',
+      'siteLogo',
+      'favicon',
+      'appleTouchIcon',
+      'ogImage',
+      'showcaseImage',
+    ]) {
       urlField(key, true);
     }
     for (const key of ['domain', 'twitterUrl', 'linkedinUrl', 'githubUrl']) {
@@ -149,6 +161,9 @@ export const PUT: APIRoute = async ({ request, locals }) => {
 
     boolField('subscriptionEnabled');
     boolField('subscriptionPopupEnabled');
+    boolField('showcaseEnabled');
+    // Showcase call-to-action may point to an absolute http(s) URL or a site-relative path
+    urlField('showcaseCtaUrl', true, 500);
 
     // Analytics & search-engine verification (already extracted/validated above)
     if (cleanGaId !== undefined) out.googleAnalyticsId = cleanGaId;

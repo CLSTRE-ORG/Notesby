@@ -6,8 +6,8 @@
   "scripts": {
     "hydrate": "tsx ./scripts/setup-env.ts",
     "setup:env": "tsx ./scripts/setup-env.ts",
-    "claude": "bash -c 'unset CLAUDE_CODE_USE_VERTEX ANTHROPIC_VERTEX_PROJECT_ID CLOUD_ML_REGION && dotenv-cli -e .env -- claude \"$@\"' bash",
-    "gemini": "dotenv-cli -e .env -- npx -y @google/gemini-cli",
+    "claude": "bash -c 'unset CLAUDE_CODE_USE_VERTEX ANTHROPIC_VERTEX_PROJECT_ID CLOUD_ML_REGION && dotenv run -q -- claude \"$@\"' --",
+    "gemini": "dotenv run -q -- npx -y @google/gemini-cli",
     "services:infra": "docker compose up -d db storage",
     "services:storage": "docker compose up -d storage",
     "services:up": "docker compose up -d",
@@ -50,12 +50,12 @@
     ]
   },
   "dependencies": {
-    "@astrojs/check": "^0.9.4",
-    "@astrojs/mdx": "^4.3.14",
-    "@astrojs/node": "^9.5.5",
-    "@astrojs/rss": "^4.0.11",
+    "@astrojs/check": "^0.9.10",
+    "@astrojs/mdx": "^8.0.3",
+    "@astrojs/node": "^11.1.7",
+    "@astrojs/rss": "^4.0.19",
     "@google-cloud/storage": "^8.2.0",
-    "astro": "^5.18.2",
+    "astro": "^7.3.6",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.1",
     "drizzle-orm": "^0.45.2",
@@ -81,5 +81,14 @@
     "lint-staged": "^17.5.1",
     "prettier": "^3.9.8",
     "prettier-plugin-astro": "^1.0.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "devalue": ">=5.9.3",
+      "source-map-js": ">=1.2.2"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

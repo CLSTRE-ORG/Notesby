@@ -7,18 +7,10 @@
 // ============================================================
 
 import { Marked, type Tokens } from 'marked';
+import { escapeHtml } from '@/lib/html';
 
 const SAFE_HREF = /^(?:https?:|mailto:|tel:|#|\/(?!\/)|\.{0,2}\/)/i;
 const SAFE_SRC = /^(?:https?:|\/(?!\/)|\.{0,2}\/)/i;
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function cleanUrl(href: string, pattern: RegExp): string | null {
   // eslint-disable-next-line no-control-regex

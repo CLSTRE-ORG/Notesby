@@ -16,7 +16,6 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from '@/lib/auth';
 import { ROUTES } from '@/links';
-import { MAX_PASSWORD_LENGTH } from '@/lib/password-policy';
 import {
   json,
   serverError,
@@ -31,6 +30,9 @@ import {
 export const prerender = false;
 
 const WINDOW_MS = 15 * 60 * 1000;
+// Sign-in accepts generous input (older accounts may predate the current password policy);
+// the cap only stops oversized payloads from burning CPU in bcrypt.
+const MAX_LOGIN_PASSWORD_LENGTH = 256;
 const PAIR_MAX_FAILURES = 5;
 const ACCOUNT_SLOWDOWN_THRESHOLD = 100; // failures per hour across all IPs
 const ACCOUNT_SLOWDOWN_MS = 2500;
@@ -51,7 +53,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       return json({ error: 'Email and password are required.' }, 400);
     }
     // bcrypt only reads the first 72 bytes; bound input so huge payloads can't burn CPU
-    if (email.length > 255 || password.length > MAX_PASSWORD_LENGTH) {
+    if (email.length > 255 || password.length > MAX_LOGIN_PASSWORD_LENGTH) {
       return json({ error: 'Invalid email or password.' }, 401);
     }
 

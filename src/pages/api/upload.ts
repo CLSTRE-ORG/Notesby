@@ -15,6 +15,7 @@ import { serverError, rateLimit, tooManyRequests, clientIp } from '@/lib/http';
 export const prerender = false;
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_SVG_BYTES = 1024 * 1024; // 1 MB
 
 interface DetectedFormat {
   mimeType: string;
@@ -22,7 +23,7 @@ interface DetectedFormat {
 }
 
 const SVG_FORBIDDEN =
-  /<\s*(script|foreignObject|iframe|embed|object|link|meta|audio|video|style\b[^>]*@import)|<!ENTITY|\bon[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|(?:xlink:)?href\s*=\s*["']\s*(?!#)[a-z][a-z0-9+.-]*:/i;
+  /<\s*(script|foreignObject|iframe|embed|object|link|meta|audio|video|animate|set|use|image|style\b[^>]*@import)|<!ENTITY|<!DOCTYPE[^>]*\[|\bon[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|(?:xlink:)?href\s*=\s*["']\s*(?!#)[a-z][a-z0-9+.-]*:/i;
 
 /**
  * Identifies an image strictly by its content (magic bytes). The client-supplied
@@ -61,6 +62,8 @@ function detectImageFormat(buffer: Buffer): DetectedFormat | null {
   }
 
   // SVG: root element must be <svg>, and the entire document is screened for active content
+  // SVG is text: cap it far below the raster limit (legitimate logos/icons are a few KB)
+  if (buffer.length > MAX_SVG_BYTES) return null;
   const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
   const prolog =
     /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg[^>[]*>\s*)?<svg[\s>]/i;
@@ -72,7 +75,9 @@ function detectImageFormat(buffer: Buffer): DetectedFormat | null {
 }
 
 export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
-  const retry = await rateLimit(`upload:${clientIp(request, clientAddress)}`, 60, 10 * 60 * 1000);
+  // Signed-in admins get a generous allowance; the anonymous first-run wizard window is tight.
+  const subject = locals.user ? `user:${locals.user.id}` : `ip:${clientIp(request, clientAddress)}`;
+  const retry = await rateLimit(`upload:${subject}`, locals.user ? 120 : 20, 10 * 60 * 1000);
   if (retry) return tooManyRequests(retry);
 
   const setupDone = await isSetupCompleted();
