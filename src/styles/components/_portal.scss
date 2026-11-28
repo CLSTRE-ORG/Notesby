@@ -6,6 +6,7 @@
 // ============================================================
 
 @use '@/styles/abstracts' as ui;
+@use '@/styles/components/settings-dropdown';
 
 .portal-layout {
   min-height: 100vh;
@@ -101,7 +102,17 @@
     }
   }
 
+  &__logout-form {
+    display: inline-flex;
+    margin: 0;
+  }
+
   &__btn-logout {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
     font-family: var(--font-family-base, #{ui.$font-family-base});
     font-size: var(--font-size-xs, #{ui.$font-size-xs});
     color: var(--text-muted, #{ui.$text-muted-light});
@@ -128,21 +139,9 @@
     height: 28px;
     width: auto;
     max-width: 140px;
+    border-radius: var(--border-radius-base, #{ui.$border-radius-base});
     object-fit: contain;
     display: block;
-
-    &--dark {
-      display: none;
-    }
-  }
-
-  [data-theme='dark'] & {
-    .portal-brand__logo--light {
-      display: none;
-    }
-    .portal-brand__logo--dark {
-      display: block;
-    }
   }
 
   &__mark {
@@ -517,6 +516,18 @@
       &:hover:not(:disabled) {
         background-color: var(--error-color, #{ui.$error-color});
         color: #ffffff;
+      }
+    }
+
+    &--delete {
+      background-color: transparent;
+      border-color: var(--border-color, #{ui.$border-light});
+      color: var(--text-muted, #{ui.$text-muted-light});
+
+      &:hover:not(:disabled) {
+        background-color: rgba(220, 38, 38, 0.08);
+        border-color: rgba(220, 38, 38, 0.35);
+        color: var(--error-color, #{ui.$error-color});
       }
     }
 

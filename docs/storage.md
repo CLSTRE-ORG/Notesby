@@ -68,12 +68,14 @@ To protect against cross-origin port isolation in Docker, dev tunnel issues, or 
 
 - **Route**: `GET /api/media/[...filename]`
 - **Security**: Validates against directory traversal attacks (`path.basename`).
-- **Streaming**: Streams binary buffers from GCS (or local fallback) with optimal headers:
+- **Streaming**: Streams binary buffers from GCS (or local fallback) with optimal, locked-down headers:
+
   ```http
   HTTP/1.1 200 OK
-  Content-Type: image/png (or detected MIME)
+  Content-Type: image/png (or detected MIME; unknown types are forced to application/octet-stream)
   Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox
   ```
 
 ---
@@ -82,7 +84,8 @@ To protect against cross-origin port isolation in Docker, dev tunnel issues, or 
 
 Notesby exposes an authenticated multipart upload endpoint equipped with deep binary inspection:
 
-- **Authentication**: Requires a valid admin session cookie; unauthenticated requests receive `401 Unauthorized`.
+- **Authentication**: Requires a valid admin session cookie; unauthenticated requests receive `401 Unauthorized`. The only exception is the first-run setup wizard (avatar upload), which is open until the publication is claimed.
+- **Rate Limiting**: Shared across instances (PostgreSQL-backed); excess requests receive `429 Too Many Requests`.
 - **Magic-Byte Binary Inspection**:
   - **PNG**: `89 50 4E 47 0D 0A 1A 0A`
   - **JPEG**: `FF D8 FF`
@@ -90,7 +93,8 @@ Notesby exposes an authenticated multipart upload endpoint equipped with deep bi
   - **WebP**: `RIFF....WEBP`
   - **AVIF**: `ftypavif` / `ftypavis`
   - **ICO**: `00 00 01 00`
-  - **SVG**: XML text inspection for `<svg` tags
+  - **SVG**: Must have an `<svg>` root element and is rejected if it contains scripts, event handlers (`onload=` etc.), `javascript:` URLs, `<foreignObject>`, or external references
+- **Content-Based Only**: The client-supplied filename and MIME type are ignored. A file is accepted only if its actual bytes match a supported format, so an HTML or script payload renamed to `.png` is rejected.
 - **Payload Limits**: Max file size is 5MB per upload.
 - **Collision-Proof Naming**: Generates timestamps + cryptographic hex hashes (`media-{timestamp}-{hash}.{ext}`).
 

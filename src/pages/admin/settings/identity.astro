@@ -1,0 +1,23 @@
+---
+// File: src/pages/admin/settings/identity.astro
+// ============================================================
+// Notesby — Identity & Header Branding Settings Page
+// ============================================================
+
+import SettingsPageLayout from '@/components/settings/SettingsPageLayout.astro';
+import IdentityBrandingSection from '@/components/settings/IdentityBrandingSection.astro';
+import { getSiteSettings } from '@/lib/settings';
+import { ROUTES } from '@/links';
+
+export const prerender = false;
+
+if (!Astro.locals.user) {
+  return Astro.redirect(ROUTES.ADMIN.LOGIN);
+}
+
+const settings = await getSiteSettings();
+---
+
+<SettingsPageLayout sectionId="identity">
+  <IdentityBrandingSection settings={settings} />
+</SettingsPageLayout>

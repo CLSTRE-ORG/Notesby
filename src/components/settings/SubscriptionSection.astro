@@ -7,6 +7,7 @@
 // ============================================================
 
 import Icon from '@/components/Icon.astro';
+import { ROUTES } from '@/links';
 import type { ResolvedSiteSettings } from '@/lib/settings';
 
 interface Props {
@@ -25,8 +26,11 @@ const { settings } = Astro.props;
       <h2 class="settings-card__title">Email Subscription</h2>
       <p class="settings-card__desc">
         Configure the subscription section, popup copy, and confirmation page messaging. Social
-        links on the confirmation page come from the <strong>SEO &amp; Social Profiles</strong>{' '}
-        section above.
+        links on the confirmation page come from{' '}
+        <a href={ROUTES.ADMIN.SETTINGS_SEO} class="settings-inline-link">
+          SEO &amp; Social Profiles
+        </a>
+        .
       </p>
     </div>
   </div>
@@ -194,8 +198,11 @@ const { settings } = Astro.props;
         placeholder="The next essay lands in your inbox. Follow along on social in the meantime."
       >{settings.subscriptionConfirmedSubtext}</textarea>
       <p class="form-help">
-        Social media links shown below this come from the <strong>SEO &amp; Social Profiles</strong>{' '}
-        section.
+        Social media links shown below this come from{' '}
+        <a href={ROUTES.ADMIN.SETTINGS_SEO} class="settings-inline-link">
+          SEO &amp; Social Profiles
+        </a>
+        .
       </p>
     </div>
   </div>

@@ -2,30 +2,36 @@
 // File: src/components/settings/SettingsNav.astro
 // ============================================================
 // Notesby — Settings Portal Navigation Bar
-// Top navigation bar for the sovereign settings portal.
+// Top navigation bar with quick-switch settings dropdown.
 // ============================================================
 
 import Icon from '@/components/Icon.astro';
 import { ROUTES } from '@/links';
+import { getSiteSettings, DEFAULT_BRAND_MARK } from '@/lib/settings';
+import SettingsDropdown from '@/components/settings/SettingsDropdown.astro';
+import type { SettingsSectionId } from '@/components/settings/settings-registry';
+
+interface Props {
+  activeSection?: SettingsSectionId | 'index';
+}
+
+const { activeSection = 'index' } = Astro.props;
+const settings = await getSiteSettings();
 ---
 
 <header class="portal-nav">
   <div class="portal-nav__container">
     <a href={ROUTES.ADMIN.ROOT} class="portal-brand" aria-label="Go to Dashboard">
       <img
-        src="/images/notesby-logo-black.svg"
-        alt="Notesby"
-        class="portal-brand__logo portal-brand__logo--light"
-      />
-      <img
-        src="/images/notesby-logo-white.svg"
-        alt="Notesby"
-        class="portal-brand__logo portal-brand__logo--dark"
+        src={settings.siteLogo || DEFAULT_BRAND_MARK}
+        alt={settings.siteTitle}
+        class="portal-brand__logo"
       />
       <span class="portal-brand__name">Studio</span>
     </a>
 
     <div class="portal-nav__actions">
+      <SettingsDropdown activeSection={activeSection} />
       <a href={ROUTES.ADMIN.ROOT} class="portal-nav__link">
         <Icon name="arrow-left" size={14} />
         <span>Dashboard</span>
@@ -34,9 +40,11 @@ import { ROUTES } from '@/links';
         <span>View Live Site</span>
         <Icon name="external-link" size={14} />
       </a>
-      <a href={ROUTES.API.LOGOUT} class="portal-nav__btn-logout">
-        Sign Out
-      </a>
+      <form method="post" action={ROUTES.API.LOGOUT} class="portal-nav__logout-form">
+        <button type="submit" class="portal-nav__btn-logout">
+          Sign Out
+        </button>
+      </form>
     </div>
   </div>
 </header>

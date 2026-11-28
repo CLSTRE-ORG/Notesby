@@ -10,6 +10,7 @@ import type { APIRoute } from 'astro';
 import crypto from 'node:crypto';
 import { uploadMedia } from '@/lib/storage';
 import { isSetupCompleted } from '@/lib/auth';
+import { serverError, rateLimit, tooManyRequests, clientIp } from '@/lib/http';
 
 export const prerender = false;
 
@@ -20,25 +21,21 @@ interface DetectedFormat {
   ext: string;
 }
 
-/**
- * Inspects buffer magic bytes, filename extension, and reported MIME type
- * to reliably detect and normalize any image format (PNG, JPEG, WebP, AVIF, GIF, SVG, ICO).
- */
-function detectImageFormat(
-  buffer: Buffer,
-  filename: string,
-  reportedMime?: string
-): DetectedFormat | null {
-  const nameLower = filename.toLowerCase();
+const SVG_FORBIDDEN =
+  /<\s*(script|foreignObject|iframe|embed|object|link|meta|audio|video|style\b[^>]*@import)|<!ENTITY|\bon[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|(?:xlink:)?href\s*=\s*["']\s*(?!#)[a-z][a-z0-9+.-]*:/i;
 
-  // 1. Check Magic Bytes (deep binary inspection)
+/**
+ * Identifies an image strictly by its content (magic bytes). The client-supplied
+ * filename and MIME type are never trusted, so a script or HTML payload cannot be
+ * smuggled in as ".png". SVG (XML) is accepted only when free of active content.
+ */
+function detectImageFormat(buffer: Buffer): DetectedFormat | null {
+  const ascii = (start: number, end: number) => buffer.subarray(start, end).toString('latin1');
+
   if (buffer.length >= 8) {
-    // PNG: 89 50 4E 47 0D 0A 1A 0A
     if (
       buffer[0] === 0x89 &&
-      buffer[1] === 0x50 &&
-      buffer[2] === 0x4e &&
-      buffer[3] === 0x47 &&
+      ascii(1, 4) === 'PNG' &&
       buffer[4] === 0x0d &&
       buffer[5] === 0x0a &&
       buffer[6] === 0x1a &&
@@ -46,85 +43,38 @@ function detectImageFormat(
     ) {
       return { mimeType: 'image/png', ext: 'png' };
     }
-
-    // JPEG: FF D8 FF
     if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
       return { mimeType: 'image/jpeg', ext: 'jpg' };
     }
-
-    // GIF: GIF87a or GIF89a
-    if (buffer.subarray(0, 3).toString('ascii') === 'GIF') {
+    if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') {
       return { mimeType: 'image/gif', ext: 'gif' };
     }
-
-    // WebP: RIFF ... WEBP
-    if (
-      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buffer.length >= 12 &&
-      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-    ) {
+    if (buffer.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
       return { mimeType: 'image/webp', ext: 'webp' };
     }
-
-    // AVIF: ....ftypavif or ....ftypavis
-    if (
-      buffer.subarray(4, 8).toString('ascii') === 'ftyp' &&
-      buffer.length >= 12 &&
-      (buffer.subarray(8, 12).toString('ascii') === 'avif' ||
-        buffer.subarray(8, 12).toString('ascii') === 'avis')
-    ) {
+    if (buffer.length >= 12 && ascii(4, 8) === 'ftyp' && ['avif', 'avis'].includes(ascii(8, 12))) {
       return { mimeType: 'image/avif', ext: 'avif' };
     }
-
-    // ICO: 00 00 01 00
     if (buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0x01 && buffer[3] === 0x00) {
       return { mimeType: 'image/x-icon', ext: 'ico' };
     }
   }
 
-  // 2. SVG (text/xml inspection)
-  // Check the initial 2048 bytes for SVG tags
-  const headerSlice = buffer.subarray(0, Math.min(buffer.length, 2048)).toString('utf8');
-  if (
-    headerSlice.includes('<svg') ||
-    (headerSlice.includes('<?xml') && headerSlice.includes('<svg')) ||
-    nameLower.endsWith('.svg')
-  ) {
+  // SVG: root element must be <svg>, and the entire document is screened for active content
+  const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+  const prolog =
+    /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg[^>[]*>\s*)?<svg[\s>]/i;
+  if (prolog.test(text) && !SVG_FORBIDDEN.test(text)) {
     return { mimeType: 'image/svg+xml', ext: 'svg' };
-  }
-
-  // 3. Filename Extension Fallbacks
-  if (nameLower.endsWith('.png')) return { mimeType: 'image/png', ext: 'png' };
-  if (nameLower.endsWith('.jpg') || nameLower.endsWith('.jpeg'))
-    return { mimeType: 'image/jpeg', ext: 'jpg' };
-  if (nameLower.endsWith('.webp')) return { mimeType: 'image/webp', ext: 'webp' };
-  if (nameLower.endsWith('.avif')) return { mimeType: 'image/avif', ext: 'avif' };
-  if (nameLower.endsWith('.gif')) return { mimeType: 'image/gif', ext: 'gif' };
-  if (nameLower.endsWith('.ico')) return { mimeType: 'image/x-icon', ext: 'ico' };
-
-  // 4. Reported MIME Type Fallbacks
-  if (reportedMime) {
-    const cleanMime = reportedMime.toLowerCase().trim();
-    if (cleanMime === 'image/png') return { mimeType: 'image/png', ext: 'png' };
-    if (cleanMime === 'image/jpeg' || cleanMime === 'image/jpg')
-      return { mimeType: 'image/jpeg', ext: 'jpg' };
-    if (cleanMime === 'image/webp') return { mimeType: 'image/webp', ext: 'webp' };
-    if (cleanMime === 'image/avif') return { mimeType: 'image/avif', ext: 'avif' };
-    if (cleanMime === 'image/gif') return { mimeType: 'image/gif', ext: 'gif' };
-    if (cleanMime === 'image/svg+xml' || cleanMime === 'image/svg')
-      return { mimeType: 'image/svg+xml', ext: 'svg' };
-    if (
-      cleanMime === 'image/x-icon' ||
-      cleanMime === 'image/vnd.microsoft.icon' ||
-      cleanMime === 'image/ico'
-    )
-      return { mimeType: 'image/x-icon', ext: 'ico' };
   }
 
   return null;
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
+  const retry = await rateLimit(`upload:${clientIp(request, clientAddress)}`, 60, 10 * 60 * 1000);
+  if (retry) return tooManyRequests(retry);
+
   const setupDone = await isSetupCompleted();
   const user = locals.user;
 
@@ -164,7 +114,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const detected = detectImageFormat(buffer, file.name, file.type);
+    const detected = detectImageFormat(buffer);
     if (!detected) {
       return new Response(
         JSON.stringify({
@@ -197,34 +147,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
         status: 201,
         headers: {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
         },
       }
     );
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to process image upload';
-    return new Response(
-      JSON.stringify({
-        error: message,
-      }),
-      {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-      }
-    );
+  } catch (err) {
+    return serverError('upload', err, 'Failed to process image upload');
   }
-};
-
-export const OPTIONS: APIRoute = async () => {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    },
-  });
 };

@@ -5,125 +5,64 @@
 // ============================================================
 
 import type { APIRoute } from 'astro';
-import { getNoteById, updateNote, deleteNote } from '@/lib/notes';
+import { getNoteById, updateNote, deleteNote, parseNoteUpdate } from '@/lib/notes';
+import { json, unauthorized, serverError, isUuid, readJsonObject } from '@/lib/http';
 
 export const prerender = false;
 
+const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' };
+
 export const GET: APIRoute = async ({ params, locals }) => {
   const user = locals.user;
-  if (!user) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!user) return unauthorized();
 
   const { id } = params;
-  if (!id) {
-    return new Response(JSON.stringify({ error: 'Note ID is required' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!isUuid(id)) return json({ error: 'Invalid note ID' }, 400);
 
   try {
-    const note = await getNoteById(id, user.id);
-    if (!note) {
-      return new Response(JSON.stringify({ error: 'Note not found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, note }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to fetch note';
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    const note = await getNoteById(id, user.role === 'admin' ? undefined : user.id);
+    if (!note) return json({ error: 'Note not found' }, 404);
+    return json({ success: true, note }, 200, NO_STORE);
+  } catch (err) {
+    return serverError('notes:get', err, 'Failed to fetch note');
   }
 };
 
 export const PUT: APIRoute = async ({ params, request, locals }) => {
   const user = locals.user;
-  if (!user) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!user) return unauthorized();
 
   const { id } = params;
-  if (!id) {
-    return new Response(JSON.stringify({ error: 'Note ID is required' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!isUuid(id)) return json({ error: 'Invalid note ID' }, 400);
 
   try {
-    const body = await request.json();
-    const updated = await updateNote(id, user.id, body);
+    const body = await readJsonObject(request);
+    if (!body) return json({ error: 'Invalid JSON body' }, 400);
 
-    if (!updated) {
-      return new Response(JSON.stringify({ error: 'Note not found or unauthorized' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    const parsed = parseNoteUpdate(body);
+    if ('error' in parsed) return json({ error: parsed.error }, 400);
 
-    return new Response(JSON.stringify({ success: true, note: updated }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to update note';
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    const updated = await updateNote(id, user.role === 'admin' ? undefined : user.id, parsed.data);
+    if (!updated) return json({ error: 'Note not found or unauthorized' }, 404);
+
+    return json({ success: true, note: updated }, 200, NO_STORE);
+  } catch (err) {
+    return serverError('notes:update', err, 'Failed to update note');
   }
 };
 
 export const DELETE: APIRoute = async ({ params, locals }) => {
   const user = locals.user;
-  if (!user) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!user) return unauthorized();
 
   const { id } = params;
-  if (!id) {
-    return new Response(JSON.stringify({ error: 'Note ID is required' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!isUuid(id)) return json({ error: 'Invalid note ID' }, 400);
 
   try {
-    const deleted = await deleteNote(id, user.id);
-    if (!deleted) {
-      return new Response(JSON.stringify({ error: 'Note not found or unauthorized' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, message: 'Note deleted' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to delete note';
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    const deleted = await deleteNote(id, user.role === 'admin' ? undefined : user.id);
+    if (!deleted) return json({ error: 'Note not found or unauthorized' }, 404);
+    return json({ success: true, message: 'Note deleted' });
+  } catch (err) {
+    return serverError('notes:delete', err, 'Failed to delete note');
   }
 };

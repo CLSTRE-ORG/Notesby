@@ -13,6 +13,7 @@ import Button from '@/components/ui/Button.astro';
 import FormError from '@/components/ui/FormError.astro';
 import LegalNotice from '@/components/ui/LegalNotice.astro';
 import { isSetupCompleted, validateSession, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { getSiteSettings, DEFAULT_BRAND_MARK } from '@/lib/settings';
 import { ROUTES } from '@/links';
 
 export const prerender = false;
@@ -31,6 +32,8 @@ if (sessionToken) {
     return Astro.redirect(ROUTES.ADMIN.ROOT);
   }
 }
+
+const settings = await getSiteSettings();
 ---
 
 <BaseLayout title="Sign In — Notesby" hideNav={true} hideFooter={true}>
@@ -39,14 +42,9 @@ if (sessionToken) {
       <header class="auth-card__header">
         <a href={ROUTES.HOME} class="auth-brand" aria-label="Notesby Home">
           <img
-            src="/images/notesby-logo-black.svg"
-            alt="Notesby"
-            class="auth-brand__logo auth-brand__logo--light"
-          />
-          <img
-            src="/images/notesby-logo-white.svg"
-            alt="Notesby"
-            class="auth-brand__logo auth-brand__logo--dark"
+            src={settings.siteLogo || DEFAULT_BRAND_MARK}
+            alt={settings.siteTitle}
+            class="auth-brand__logo"
           />
         </a>
         <h1 class="auth-card__title">Sign In to Studio</h1>
@@ -215,23 +213,11 @@ if (sessionToken) {
 
     &__logo {
       width: auto;
-      height: var(--auth-logo-height, #{ui.$auth-logo-height});
+      height: 40px;
       max-width: var(--auth-logo-max-width, #{ui.$auth-logo-max-width});
+      border-radius: var(--border-radius-base, #{ui.$border-radius-base});
       object-fit: contain;
       display: block;
-
-      &--dark {
-        display: none;
-      }
-    }
-
-    :global([data-theme='dark']) & {
-      .auth-brand__logo--light {
-        display: none;
-      }
-      .auth-brand__logo--dark {
-        display: block;
-      }
     }
 
     &__mark {

@@ -15,7 +15,8 @@ import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 
 export const prerender = false;
 
-const { slug } = Astro.params;
+const rawSlug = Astro.params.slug;
+const slug = rawSlug ? rawSlug.replace(/^\/+|\/+$/g, '') : '';
 if (!slug) {
   return Astro.redirect(ROUTES.HOME);
 }
@@ -94,7 +95,7 @@ if (dbNote && dbNote.status === 'published') {
 }
 
 if (!noteData) {
-  return Astro.redirect('/404');
+  return Astro.rewrite('/404');
 }
 
 const ContentComponent = noteData.Content;

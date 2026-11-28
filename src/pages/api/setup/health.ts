@@ -28,7 +28,8 @@ export const GET: APIRoute = async () => {
     dbOk = true;
     alreadySetup = await isSetupCompleted();
   } catch (err: unknown) {
-    dbError = err instanceof Error ? err.message : 'Unknown database error';
+    dbError = 'Database unreachable. Check DATABASE_URL and that PostgreSQL is running.';
+    console.warn('[Setup Health] DB error detail:', err);
     console.warn('[Setup Health] DB check failed:', dbError);
   }
 
@@ -39,11 +40,21 @@ export const GET: APIRoute = async () => {
     await bucket.exists();
     storageOk = true;
   } catch (err: unknown) {
-    storageError = err instanceof Error ? err.message : 'Unknown storage error';
+    storageError =
+      'Storage unreachable. Check GCS_BUCKET_NAME and the storage emulator / credentials.';
+    console.warn('[Setup Health] GCS error detail:', err);
     console.warn('[Setup Health] GCS check failed:', storageError);
   }
 
   const status = dbOk && storageOk ? 200 : 503;
+
+  // Once the publication is claimed this public probe reveals nothing about infrastructure.
+  if (alreadySetup) {
+    return new Response(JSON.stringify({ db: dbOk, storage: storageOk, alreadySetup: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
 
   return new Response(
     JSON.stringify({

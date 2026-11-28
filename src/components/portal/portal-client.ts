@@ -54,70 +54,140 @@ declare global {
 }
 window.showPortalNotification = showPortalNotification;
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // ── Publish / Unpublish Toggles ────────────────────────────────────────────
 
 export function initPublishToggles() {
-  document.querySelectorAll<HTMLButtonElement>('.portal-table__action-btn').forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      const button = e.currentTarget as HTMLButtonElement;
-      const noteId = button.getAttribute('data-note-id');
-      const currentStatus = button.getAttribute('data-status');
-      const noteTitle = button.getAttribute('data-note-title') || 'Note';
-      const targetAction = currentStatus === 'published' ? 'unpublish' : 'publish';
+  document
+    .querySelectorAll<HTMLButtonElement>('.portal-table__action-btn[data-note-id][data-status]')
+    .forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const button = e.currentTarget as HTMLButtonElement;
+        const noteId = button.getAttribute('data-note-id');
+        const currentStatus = button.getAttribute('data-status');
+        const noteTitle = button.getAttribute('data-note-title') || 'Note';
+        const targetAction = currentStatus === 'published' ? 'unpublish' : 'publish';
 
-      button.disabled = true;
-      const origText = button.textContent;
-      button.textContent = targetAction === 'unpublish' ? 'Unpublishing...' : 'Publishing...';
+        button.disabled = true;
+        const origText = button.textContent;
+        button.textContent = targetAction === 'unpublish' ? 'Unpublishing...' : 'Publishing...';
 
-      try {
-        const res = await fetch('/api/notes/' + noteId + '/publish', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: targetAction }),
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          const newStatus = data.status;
-          button.setAttribute('data-status', newStatus);
-          button.className =
-            'portal-table__action-btn portal-table__action-btn--' +
-            (newStatus === 'published' ? 'unpublish' : 'publish');
-          button.textContent = newStatus === 'published' ? 'Unpublish' : 'Publish';
-          button.title =
-            newStatus === 'published'
-              ? 'Unpublish note and revert to draft'
-              : 'Publish note to live site';
+        try {
+          const res = await fetch('/api/notes/' + noteId + '/publish', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: targetAction }),
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            const newStatus = data.status;
+            button.setAttribute('data-status', newStatus);
+            button.className =
+              'portal-table__action-btn portal-table__action-btn--' +
+              (newStatus === 'published' ? 'unpublish' : 'publish');
+            button.textContent = newStatus === 'published' ? 'Unpublish' : 'Publish';
+            button.title =
+              newStatus === 'published'
+                ? 'Unpublish note and revert to draft'
+                : 'Publish note to live site';
 
-          // Update row status pill
-          const row = button.closest('tr');
-          const statusCell = row ? row.querySelector('.portal-status-pill') : null;
-          if (statusCell) {
-            statusCell.className = 'portal-status-pill portal-status-pill--' + newStatus;
-            statusCell.textContent = newStatus;
+            // Update row status pill
+            const row = button.closest('tr');
+            const statusCell = row ? row.querySelector('.portal-status-pill') : null;
+            if (statusCell) {
+              statusCell.className = 'portal-status-pill portal-status-pill--' + newStatus;
+              statusCell.textContent = newStatus;
+            }
+            const modifiedPill = row ? row.querySelector('.portal-status-pill--modified') : null;
+            if (modifiedPill) modifiedPill.remove();
+
+            showPortalNotification(
+              'success',
+              newStatus === 'published' ? 'Note Published' : 'Note Unpublished',
+              newStatus === 'published'
+                ? '"' + noteTitle + '" is now live on your site.'
+                : '"' + noteTitle + '" has been reverted to draft.'
+            );
+          } else {
+            alert(data.error || 'Failed to update note status');
+            button.textContent = origText;
           }
-          const modifiedPill = row ? row.querySelector('.portal-status-pill--modified') : null;
-          if (modifiedPill) modifiedPill.remove();
-
-          showPortalNotification(
-            'success',
-            newStatus === 'published' ? 'Note Published' : 'Note Unpublished',
-            newStatus === 'published'
-              ? '"' + noteTitle + '" is now live on your site.'
-              : '"' + noteTitle + '" has been reverted to draft.'
-          );
-        } else {
-          alert(data.error || 'Failed to update note status');
+        } catch (err: unknown) {
+          alert(err instanceof Error ? err.message : 'Network error');
           button.textContent = origText;
+        } finally {
+          button.disabled = false;
         }
-      } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Network error');
-        button.textContent = origText;
-      } finally {
-        button.disabled = false;
-      }
+      });
     });
-  });
+}
+
+// ── Delete Note Actions ────────────────────────────────────────────────────
+
+export function initDeleteButtons() {
+  document
+    .querySelectorAll<HTMLButtonElement>('.portal-table__action-btn--delete[data-delete-note-id]')
+    .forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const button = e.currentTarget as HTMLButtonElement;
+        const noteId = button.getAttribute('data-delete-note-id');
+        const noteTitle = button.getAttribute('data-note-title') || 'this note';
+        if (!noteId) return;
+
+        const confirmed = confirm(`Permanently delete "${noteTitle}"? This cannot be undone.`);
+        if (!confirmed) return;
+
+        button.disabled = true;
+        const origText = button.textContent;
+        button.textContent = 'Deleting...';
+
+        try {
+          const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+            method: 'DELETE',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success) {
+            try {
+              localStorage.removeItem(`notesby:draft:${noteId}`);
+            } catch {
+              // Ignore storage errors
+            }
+
+            const row = button.closest('tr');
+            const tbody = row?.parentElement;
+            row?.remove();
+
+            showPortalNotification(
+              'success',
+              'Note Deleted',
+              `"${noteTitle}" has been permanently removed.`
+            );
+
+            if (tbody && tbody.children.length === 0) {
+              window.location.reload();
+            }
+          } else {
+            alert(data.error || 'Failed to delete note');
+            button.textContent = origText;
+            button.disabled = false;
+          }
+        } catch (err: unknown) {
+          alert(err instanceof Error ? err.message : 'Network error');
+          button.textContent = origText;
+          button.disabled = false;
+        }
+      });
+    });
 }
 
 // ── Subscribers Section ────────────────────────────────────────────────────
@@ -152,20 +222,22 @@ export async function initSubscribersList() {
               day: 'numeric',
               year: 'numeric',
             }).format(new Date(s.createdAt));
+            const sourceClass = s.source === 'popup' ? 'popup' : 'section';
             const sourceLabel = s.source === 'popup' ? 'Popup Modal' : 'Inline Section';
+            const safeEmail = escapeHtml(s.email || '');
             return `<tr>
               <td class="portal-table__title-cell">
-                <span class="portal-subscriber-email">${s.email}</span>
+                <span class="portal-subscriber-email">${safeEmail}</span>
               </td>
               <td>
-                <span class="portal-source-pill portal-source-pill--${s.source}">${sourceLabel}</span>
+                <span class="portal-source-pill portal-source-pill--${sourceClass}">${sourceLabel}</span>
               </td>
               <td class="portal-table__date">${date}</td>
               <td class="text-right portal-table__actions">
                 <button
                   type="button"
                   class="portal-table__edit-btn portal-copy-email-btn"
-                  data-email="${s.email}"
+                  data-email="${safeEmail}"
                   title="Copy email to clipboard"
                 >
                   Copy
@@ -211,4 +283,5 @@ export async function initSubscribersList() {
 // ── Bootstrap ──────────────────────────────────────────────────────────────
 
 initPublishToggles();
+initDeleteButtons();
 initSubscribersList();

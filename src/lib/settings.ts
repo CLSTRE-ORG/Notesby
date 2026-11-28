@@ -16,8 +16,26 @@ export const LOCKED_COLOPHON_TEXT =
 export const DEFAULT_AI_POLICY =
   'This publication strictly prohibits the unauthorized scraping, harvesting, or ingestion of our essays, notes, and research for training artificial intelligence models or generative AI systems without prior explicit written license.';
 
-export const DEFAULT_SITE_LOGO_LIGHT = '/images/notesby-logo-black.svg';
-export const DEFAULT_SITE_LOGO_DARK = '/images/notesby-logo-white.svg';
+export const DEFAULT_BRAND_MARK = '/images/notesby-mark.png';
+export const DEFAULT_SITE_LOGO_LIGHT = DEFAULT_BRAND_MARK;
+export const DEFAULT_SITE_LOGO_DARK = DEFAULT_BRAND_MARK;
+
+export function buildDefaultRobotsTxt(domain: string): string {
+  const cleanDomain = (domain || 'https://example.com').trim().replace(/\/+$/, '');
+  return [
+    'User-agent: *',
+    'Allow: /',
+    // Media is served through /api/media; crawlers need it to index note images and OG previews.
+    'Allow: /api/media/',
+    'Disallow: /admin/',
+    'Disallow: /api/',
+    'Disallow: /setup',
+    'Disallow: /login',
+    'Disallow: /subscribe/',
+    '',
+    `Sitemap: ${cleanDomain}/sitemap.xml`,
+  ].join('\n');
+}
 
 export interface ResolvedSiteSettings {
   siteTitle: string;
@@ -44,6 +62,15 @@ export interface ResolvedSiteSettings {
   linkedinUrl: string;
   githubUrl: string;
   contactEmail: string;
+  // Analytics & Search Engine Ownership Verification
+  googleAnalyticsId: string;
+  googleTagManagerId: string;
+  googleSiteVerificationId: string;
+  bingSiteVerificationId: string;
+  pinterestVerificationId: string;
+  yandexVerificationId: string;
+  robotsTxt: string;
+  resolvedRobotsTxt: string;
   // Email Subscription
   subscriptionEnabled: boolean;
   subscriptionSectionHeadline: string;
@@ -76,6 +103,20 @@ export async function getSiteSettings(): Promise<ResolvedSiteSettings> {
   const customLogo = rawLogo !== '' ? rawLogo : null;
   const siteLogo = customLogo || notesConfig.siteLogo || DEFAULT_SITE_LOGO_LIGHT;
   const siteLogoDark = customLogo || notesConfig.siteLogoDark || DEFAULT_SITE_LOGO_DARK;
+  // Settings value wins; otherwise the deployment's PUBLIC_SITE_URL (if it is a real public URL);
+  // otherwise the placeholder from notes.config.ts.
+  const envSiteUrl = (process.env.PUBLIC_SITE_URL || '').trim();
+  const usableEnvSiteUrl =
+    /^https?:\/\//i.test(envSiteUrl) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(envSiteUrl)
+      ? envSiteUrl.replace(/\/+$/, '')
+      : '';
+  const dbDomain = dbSettings?.domain?.trim() || '';
+  const resolvedDomain =
+    (dbDomain && !/^https?:\/\/(www\.)?example\.com\/?$/i.test(dbDomain) ? dbDomain : '') ||
+    usableEnvSiteUrl ||
+    dbDomain ||
+    notesConfig.domain;
+  const customRobotsTxt = dbSettings?.robotsTxt ? dbSettings.robotsTxt.trim() : '';
 
   return {
     siteTitle: dbSettings?.siteTitle || notesConfig.siteTitle,
@@ -85,13 +126,10 @@ export async function getSiteSettings(): Promise<ResolvedSiteSettings> {
     siteLogo,
     siteLogoDark,
     customLogo,
-    favicon: dbSettings?.favicon || notesConfig.favicon || '/images/notesby-logo-black.svg',
+    favicon: dbSettings?.favicon || notesConfig.favicon || DEFAULT_BRAND_MARK,
     appleTouchIcon:
-      dbSettings?.appleTouchIcon ||
-      customLogo ||
-      notesConfig.appleTouchIcon ||
-      DEFAULT_SITE_LOGO_DARK,
-    ogImage: dbSettings?.ogImage || notesConfig.ogImage || '/images/og-image.png',
+      dbSettings?.appleTouchIcon || customLogo || notesConfig.appleTouchIcon || DEFAULT_BRAND_MARK,
+    ogImage: dbSettings?.ogImage || notesConfig.ogImage || DEFAULT_BRAND_MARK,
     copyrightText:
       dbSettings?.copyrightText ||
       `© ${currentYear} ${dbSettings?.legalEntityName || defaultEntity}. All rights reserved.`,
@@ -104,12 +142,21 @@ export async function getSiteSettings(): Promise<ResolvedSiteSettings> {
     privacyPolicyText: dbSettings?.privacyPolicyText || null,
     termsOfServiceText: dbSettings?.termsOfServiceText || null,
     aiPolicyText: dbSettings?.aiPolicyText || DEFAULT_AI_POLICY,
-    domain: dbSettings?.domain || notesConfig.domain,
+    domain: resolvedDomain,
     description: dbSettings?.description || notesConfig.description,
     twitterUrl: dbSettings?.twitterUrl || notesConfig.socials.twitter || 'https://x.com',
     linkedinUrl: dbSettings?.linkedinUrl || notesConfig.socials.linkedin || 'https://linkedin.com',
     githubUrl: dbSettings?.githubUrl || notesConfig.socials.github || '',
     contactEmail: dbSettings?.contactEmail || notesConfig.socials.email || 'hello@example.com',
+    // Analytics & Search Engine Ownership Verification
+    googleAnalyticsId: dbSettings?.googleAnalyticsId || '',
+    googleTagManagerId: dbSettings?.googleTagManagerId || '',
+    googleSiteVerificationId: dbSettings?.googleSiteVerificationId || '',
+    bingSiteVerificationId: dbSettings?.bingSiteVerificationId || '',
+    pinterestVerificationId: dbSettings?.pinterestVerificationId || '',
+    yandexVerificationId: dbSettings?.yandexVerificationId || '',
+    robotsTxt: customRobotsTxt,
+    resolvedRobotsTxt: customRobotsTxt || buildDefaultRobotsTxt(resolvedDomain),
     // Email Subscription
     subscriptionEnabled:
       dbSettings?.subscriptionEnabled ?? notesConfig.emailSubscription?.enabled ?? true,

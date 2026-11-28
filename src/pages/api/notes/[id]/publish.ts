@@ -6,63 +6,34 @@
 
 import type { APIRoute } from 'astro';
 import { togglePublishNote } from '@/lib/notes';
+import { json, unauthorized, serverError, isUuid, readJsonObject } from '@/lib/http';
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ params, request, locals }) => {
   const user = locals.user;
-  if (!user) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!user) return unauthorized();
 
   const { id } = params;
-  if (!id) {
-    return new Response(JSON.stringify({ error: 'Note ID is required' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  if (!isUuid(id)) return json({ error: 'Invalid note ID' }, 400);
 
   try {
-    let action: 'publish' | 'unpublish' | undefined;
-    try {
-      const body = await request.json();
-      if (body && (body.action === 'publish' || body.action === 'unpublish')) {
-        action = body.action;
-      }
-    } catch {
-      // Body is optional
-    }
+    // Body is optional
+    const body = await readJsonObject(request);
+    const action =
+      body?.action === 'publish' || body?.action === 'unpublish' ? body.action : undefined;
 
-    const note = await togglePublishNote(id, user.id, action);
-    if (!note) {
-      return new Response(JSON.stringify({ error: 'Note not found or unauthorized' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    const note = await togglePublishNote(id, user.role === 'admin' ? undefined : user.id, action);
+    if (!note) return json({ error: 'Note not found or unauthorized' }, 404);
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        status: note.status,
-        hasUnpublishedChanges: note.hasUnpublishedChanges,
-        publishedAt: note.publishedAt,
-        note,
-      }),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to toggle publish status';
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
+    return json({
+      success: true,
+      status: note.status,
+      hasUnpublishedChanges: note.hasUnpublishedChanges,
+      publishedAt: note.publishedAt,
+      note,
     });
+  } catch (err) {
+    return serverError('notes:publish', err, 'Failed to toggle publish status');
   }
 };

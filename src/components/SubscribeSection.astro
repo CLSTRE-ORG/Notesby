@@ -91,6 +91,11 @@ const isEnabled = settings.subscriptionEnabled;
       const data = await res.json();
 
       if (data.success && data.redirect) {
+        try {
+          localStorage.setItem('nb_subscribed', 'true');
+        } catch {
+          // Ignore private mode storage errors
+        }
         window.location.href = data.redirect;
       } else {
         if (errorEl) errorEl.textContent = data.error || 'Something went wrong.';

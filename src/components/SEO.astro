@@ -3,10 +3,13 @@
 // ============================================================
 // Notesby — SEO & Document Head Metadata Component
 // Standardizes meta tags, OpenGraph, Twitter cards, RSS feed,
-// Google Fonts, and Schema.org structured data.
+// Google Fonts, Schema.org JSON-LD, Search Engine Verifications,
+// and optional publisher-configured GA4 / Google Tag Manager.
 // ============================================================
 
-import { getSiteSettings } from '@/lib/settings';
+import { isIndexableRequest } from '@/lib/indexing';
+import { getSiteSettings, DEFAULT_BRAND_MARK } from '@/lib/settings';
+import { sanitizeGaId, sanitizeGtmId } from '@/lib/analytics';
 import { generateJsonLd } from '@/schemas';
 
 interface Props {
@@ -31,6 +34,9 @@ const {
   keywords,
 } = Astro.props;
 
+// Fail-closed: only the production domain may be indexed (staging, *.run.app, localhost never)
+const indexable = isIndexableRequest(Astro.request, settings.domain);
+
 const pageTitle = title === settings.siteTitle ? title : `${title} — ${settings.siteTitle}`;
 const canonicalUrl = new URL(Astro.url.pathname, settings.domain).href;
 const resolvedOgImage = image
@@ -45,6 +51,12 @@ const keywordsString = Array.isArray(keywords)
     ? keywords
     : undefined;
 
+const resolvedSiteLogo = settings.siteLogo
+  ? settings.siteLogo.startsWith('http')
+    ? settings.siteLogo
+    : new URL(settings.siteLogo, settings.domain).href
+  : undefined;
+
 const jsonLd = generateJsonLd({
   title,
   description,
@@ -54,7 +66,49 @@ const jsonLd = generateJsonLd({
   pubDate,
   updatedDate,
   keywords: keywordsString,
+  siteTitle: settings.siteTitle,
+  authorName: settings.authorName,
+  domain: settings.domain,
+  siteLogo: resolvedSiteLogo,
 });
+
+function extractTwitterHandle(url: string): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url.startsWith('http') ? url : `https://${url}`);
+    const host = parsed.hostname.toLowerCase();
+    if (!host.includes('twitter.com') && !host.includes('x.com')) return null;
+    const segment = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/')[0];
+    if (!segment || ['home', 'explore', 'intent', 'share', 'i'].includes(segment.toLowerCase())) {
+      return null;
+    }
+    return segment.startsWith('@') ? segment : `@${segment}`;
+  } catch {
+    return null;
+  }
+}
+
+const twitterCreator = extractTwitterHandle(settings.twitterUrl);
+
+const faviconHref = settings.favicon || DEFAULT_BRAND_MARK;
+const appleTouchHref = settings.appleTouchIcon || DEFAULT_BRAND_MARK;
+
+const getFaviconMimeType = (url: string): string => {
+  const lower = url.toLowerCase();
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.ico')) return 'image/x-icon';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  return 'image/png';
+};
+
+const faviconMime = getFaviconMimeType(faviconHref);
+
+// Only emit analytics & search engine verification tags on public pages (never inside /admin)
+const isPublicPage = !Astro.url.pathname.startsWith('/admin');
+const gaId = isPublicPage ? sanitizeGaId(settings.googleAnalyticsId) : '';
+const gtmId = isPublicPage ? sanitizeGtmId(settings.googleTagManagerId) : '';
 ---
 
 <meta charset="UTF-8" />
@@ -63,11 +117,29 @@ const jsonLd = generateJsonLd({
 <meta name="description" content={description} />
 {keywordsString && <meta name="keywords" content={keywordsString} />}
 <link rel="canonical" href={canonicalUrl} />
+{indexable ? (
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+) : (
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+)}
+
+<!-- Search Engine Ownership Verification -->
+{isPublicPage && settings.googleSiteVerificationId && (
+  <meta name="google-site-verification" content={settings.googleSiteVerificationId} />
+)}
+{isPublicPage && settings.bingSiteVerificationId && (
+  <meta name="msvalidate.01" content={settings.bingSiteVerificationId} />
+)}
+{isPublicPage && settings.pinterestVerificationId && (
+  <meta name="p:domain_verify" content={settings.pinterestVerificationId} />
+)}
+{isPublicPage && settings.yandexVerificationId && (
+  <meta name="yandex-verification" content={settings.yandexVerificationId} />
+)}
 
 <!-- Favicon, Touch Icons & Web App Manifest -->
-<link rel="icon" type="image/svg+xml" href={settings.favicon || '/images/notesby-logo-black.svg'} />
-<link rel="icon" href={settings.favicon || '/images/notesby-logo-black.svg'} />
-<link rel="apple-touch-icon" href={settings.appleTouchIcon || '/images/notesby-logo-black.svg'} />
+<link rel="icon" type={faviconMime} href={faviconHref} />
+<link rel="apple-touch-icon" href={appleTouchHref} />
 <link rel="manifest" href="/manifest.webmanifest" />
 
 <!-- Open Graph (Facebook, LinkedIn, iMessage) -->
@@ -84,7 +156,7 @@ const jsonLd = generateJsonLd({
 <meta name="twitter:title" content={pageTitle} />
 <meta name="twitter:description" content={description} />
 {resolvedOgImage && <meta name="twitter:image" content={resolvedOgImage} />}
-<meta name="twitter:creator" content="@clstre" />
+{twitterCreator && <meta name="twitter:creator" content={twitterCreator} />}
 
 <!-- Article Specific Metadata -->
 {isEssay && pubDate && (
@@ -93,7 +165,13 @@ const jsonLd = generateJsonLd({
 {isEssay && <meta property="article:author" content={settings.authorName} />}
 
 <!-- JSON-LD Structured Data for Google Search Console & SEO -->
-<script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
+<script
+  type="application/ld+json"
+  set:html={JSON.stringify(jsonLd)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')}
+></script>
 
 <!-- RSS Syndication -->
 <link
@@ -110,3 +188,46 @@ const jsonLd = generateJsonLd({
   href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
   rel="stylesheet"
 />
+
+<!-- Optional Publisher-Configured Google Analytics (GA4) -->
+{gaId && (
+  <>
+    <script
+      is:inline
+      async
+      src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
+    ></script>
+    <script is:inline data-ga-id={gaId}>
+      (function () {
+        var id = document.currentScript && document.currentScript.getAttribute('data-ga-id');
+        if (!id) return;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag =
+          window.gtag ||
+          function gtag() {
+            window.dataLayer.push(arguments);
+          };
+        window.gtag('js', new Date());
+        window.gtag('config', id);
+      })();
+    </script>
+  </>
+)}
+
+<!-- Optional Publisher-Configured Google Tag Manager (GTM) -->
+{gtmId && <script is:inline data-gtm-id={gtmId}>
+  (function () {
+    var id = document.currentScript && document.currentScript.getAttribute('data-gtm-id');
+    if (!id) return;
+    (function (w, d, s, l, i) {
+      w[l] = w[l] || [];
+      w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      var f = d.getElementsByTagName(s)[0];
+      var j = d.createElement(s);
+      var dl = l !== 'dataLayer' ? '&l=' + l : '';
+      j.async = true;
+      j.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(i) + dl;
+      f.parentNode.insertBefore(j, f);
+    })(window, document, 'script', 'dataLayer', id);
+  })();
+</script>}

@@ -8,15 +8,13 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getSiteSettings } from '@/lib/settings';
 import { ROUTES } from '@/links';
-import { marked } from 'marked';
+import { renderMarkdown } from '@/lib/markdown';
 
 export const prerender = false;
 
 const settings = await getSiteSettings();
 const entityName = settings.legalEntityName || settings.authorName || settings.siteTitle;
-const customHtml = settings.termsOfServiceText
-  ? await marked.parse(settings.termsOfServiceText)
-  : null;
+const customHtml = settings.termsOfServiceText ? renderMarkdown(settings.termsOfServiceText) : null;
 ---
 
 <BaseLayout

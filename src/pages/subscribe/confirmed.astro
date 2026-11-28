@@ -56,6 +56,7 @@ const headline = rawHeadline.replace(/[✦★*]/g, '').trim() || "You're in.";
 <BaseLayout
   title={`${headline} — ${settings.siteTitle}`}
   description={settings.subscriptionConfirmedSubtext}
+  hidePopup={true}
 >
   <div class="confirmed-page">
     <div class="confirmed-page__container">

@@ -7,9 +7,63 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+## [1.3.0] — 2026-11-28
+
+### Added
+
+- **Email subscriptions** — inline section and popup signup forms, `/subscribe/confirmed` page, subscriber list and CSV export in the admin portal, and editable copy under Settings → Subscription.
+- **Settings portal split into pages** — Identity & Branding, PWA Icons, Reading Experience, Legal, SEO & Social, Analytics & Verification, and Subscription, with a settings dropdown.
+- **Analytics & search verification** — optional Google Analytics 4 / Tag Manager IDs and Google, Bing, Pinterest and Yandex ownership tags.
+- **Editable `robots.txt`** — served dynamically from Settings with presets (default, block AI crawlers) and a safe default that keeps `/api/media/` crawlable.
+- **Dynamic `/sitemap.xml`** — always lists current published notes on the configured domain (`/sitemap-index.xml` remains as an alias).
+- **Staging protection** — non-production hosts (`APP_ENV=staging`, Cloud Run services named `*staging*`, `*.run.app`, localhost, unknown hosts) are never indexable: `X-Robots-Tag`, `<meta robots>`, forced `Disallow: /` robots.txt and no sitemap.
+- **Shared rate limiting** — PostgreSQL-backed (`rate_limits` table, no Redis) limits for sign-in, setup, signup and uploads, consistent across Cloud Run instances.
+- **`APP_ENV`, `INDEXABLE_HOSTS`, `TRUSTED_PROXY_HOPS`** environment variables (see `docs/deployment.md`).
+- **`GETTING_STARTED.md`** — plain-language guide with screenshots for local setup, Google Cloud deploy, the setup wizard, the studio, settings, staging vs. production, backups and troubleshooting.
+- **Demo database** — `pnpm run demo:setup` builds a separate, fully fictional sample publication (notes, draft, subscribers) for trying the portal and capturing documentation screenshots; see `docs/demo-data.md`.
+- **`pnpm db:init`**, `db:create-admin` and a Drizzle migration runner; changelog integrity check in `pnpm validate`.
+
+### Changed
+
+- **Password policy** — minimum is now **12 characters** (maximum 128) for setup and CLI scripts. Existing passwords keep working.
+- **Sign-in throttling** — blocks an IP + email pair after 5 failures (15 min) and only _slows_ an account under distributed attack, so an attacker cannot lock the real admin out.
+- **Sign Out** is now a `POST` form (a plain `GET` returns `405`).
+- **Cloud Build** files use `--update-env-vars` (merge) instead of `--set-env-vars` (replace) and set `APP_ENV`.
+- **Database baseline** — Drizzle migrations are consolidated into a single baseline (`0000`), including all columns above.
+- **Sessions** are stored as SHA-256 hashes. **Existing sessions are invalidated once; sign in again after upgrading.**
+- Settings values are validated server-side (types, lengths, `http(s)`/relative URLs only).
+
+### Security
+
+- Fixed stored XSS: raw HTML and `javascript:`/`data:` links in Markdown are now neutralised everywhere notes and legal pages render, and in the editor preview.
+- Fixed `</script>` breakout in JSON-LD structured data.
+- Uploads are validated by content (magic bytes); SVGs containing scripts, handlers or external references are rejected; client filename and MIME are ignored; media responses are `nosniff` and sandboxed; wildcard CORS removed.
+- CSRF protection for all state-changing requests (same-origin check in middleware).
+- Sign-in is timing-equalised against account enumeration and rate-limited.
+- Setup is atomic (advisory lock) so concurrent requests cannot create two admins; unauthenticated upload/setup no longer fail open during a database outage.
+- Internal error details are no longer returned to clients; the setup health probe reveals nothing after setup.
+- CSV export neutralises spreadsheet formula injection.
+
+### Fixed
+
+- Invalid note IDs returned `500`; they now return `400`. Concurrent slug collisions no longer error.
+- Missing notes now return a real `404` page instead of an error.
+- Local GCS emulator was lost after a module reload (health check reported storage down).
+- Password-reset page no longer claims an email was sent; it shows the CLI recovery steps.
+- Removed dead `MAGIC_LINK` / `VERIFY` / `RESET_PASSWORD` API route constants.
+- Build-time sitemap that listed `/admin/` pages and the placeholder domain.
+
+### Removed
+
+- `@astrojs/sitemap` dependency (replaced by the dynamic sitemap).
+
+---
+
 ## [1.2.0] — 2026-09-20
 
-### 🚀 Highlights
+### Highlights
 
 This is a major milestone release transforming Notesby from a pure static publisher into a
 **full-stack Sovereign Cloud Publishing Engine** with a database-backed admin portal, Google Cloud
@@ -190,5 +244,7 @@ Storage media pipeline, and a turnkey 1-click GCP deployment system.
 
 ---
 
+[Unreleased]: https://github.com/CLSTRE-ORG/Notesby/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/CLSTRE-ORG/Notesby/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/CLSTRE-ORG/Notesby/compare/v1.0.0...v1.2.0
 [1.0.0]: https://github.com/CLSTRE-ORG/Notesby/releases/tag/v1.0.0

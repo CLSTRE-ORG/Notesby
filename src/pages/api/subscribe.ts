@@ -2,47 +2,51 @@
 // ============================================================
 // Notesby — Public Email Subscription Endpoint
 // POST: Capture email opt-in, store in subscribers table.
-// No auth required. Deduplicates on unique email constraint.
+// No auth required. Rate-limited; deduplicates on unique email.
 // ============================================================
 
 import type { APIRoute } from 'astro';
 import { db } from '@/db';
 import { subscribers } from '@/db/schema';
 import { ROUTES } from '@/links';
+import {
+  json,
+  serverError,
+  readJsonObject,
+  EMAIL_REGEX,
+  rateLimit,
+  tooManyRequests,
+  clientIp,
+} from '@/lib/http';
 
 export const prerender = false;
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const retry = await rateLimit(
+    `subscribe:${clientIp(request, clientAddress)}`,
+    10,
+    10 * 60 * 1000
+  );
+  if (retry) return tooManyRequests(retry);
 
-export const POST: APIRoute = async ({ request }) => {
   try {
-    const body = await request.json();
+    const body = await readJsonObject(request);
+    if (!body) return json({ error: 'Invalid request.' }, 400);
+
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const source = body.source === 'popup' ? 'popup' : 'section';
 
-    // Server-side email validation
-    if (!email || !EMAIL_REGEX.test(email)) {
-      return new Response(JSON.stringify({ error: 'Please enter a valid email address.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    if (!email || email.length > 254 || !EMAIL_REGEX.test(email)) {
+      return json({ error: 'Please enter a valid email address.' }, 400);
     }
 
-    // Insert — on conflict (duplicate email) do nothing, still return success
-    await db
-      .insert(subscribers)
-      .values({ email, source })
-      .onConflictDoNothing({ target: subscribers.email });
+    // Duplicate emails are a silent success (no enumeration of existing subscribers)
+    await db.insert(subscribers).values({ email, source }).onConflictDoNothing({
+      target: subscribers.email,
+    });
 
-    return new Response(JSON.stringify({ success: true, redirect: ROUTES.SUBSCRIBE_CONFIRMED }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: unknown) {
-    console.error('[subscribe] Error:', err);
-    return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return json({ success: true, redirect: ROUTES.SUBSCRIBE_CONFIRMED });
+  } catch (err) {
+    return serverError('subscribe', err, 'Something went wrong. Please try again.');
   }
 };

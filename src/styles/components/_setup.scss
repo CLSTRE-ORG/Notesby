@@ -75,14 +75,11 @@
 
   &__logo {
     width: auto;
-    height: var(--auth-logo-height, #{ui.$auth-logo-height});
+    height: 40px;
     max-width: var(--auth-logo-max-width, #{ui.$auth-logo-max-width});
+    border-radius: var(--border-radius-base, #{ui.$border-radius-base});
     object-fit: contain;
     display: block;
-
-    &--dark {
-      display: none;
-    }
   }
 
   :global([data-theme='dark']) & {

@@ -8,14 +8,14 @@ This guide provides a comprehensive, production-grade reference for deploying **
 
 Notesby is architected to support two deployment tiers:
 
-| Environment    | Database Backend                     | Connection Pattern                          | Cloud Build Pipeline      | Secret Prefix |
-| :------------- | :----------------------------------- | :------------------------------------------ | :------------------------ | :------------ |
-| **Staging**    | **Supabase** (Free Tier PostgreSQL)  | Direct TLS TCP via standard URL             | `cloudbuild.staging.yaml` | `STAGING_`    |
-| **Production** | **Google Cloud SQL** (`db-f1-micro`) | Unix socket sidecar proxy (`/cloudsql/...`) | `cloudbuild.yaml`         | `PROD_`       |
+| Environment    | Database Backend                                            | Connection Pattern                          | Cloud Build Pipeline      | Secret Prefix |
+| :------------- | :---------------------------------------------------------- | :------------------------------------------ | :------------------------ | :------------ |
+| **Staging**    | **Any external PostgreSQL** (e.g. Supabase, Neon free tier) | Direct TLS TCP via standard URL             | `cloudbuild.staging.yaml` | `STAGING_`    |
+| **Production** | **Google Cloud SQL** (`db-f1-micro`)                        | Unix socket sidecar proxy (`/cloudsql/...`) | `cloudbuild.yaml`         | `PROD_`       |
 
 ### Why This Separation?
 
-- **Staging on Supabase**: Zero idle compute cost, rapid testing, instant database provisioning without waiting for Cloud SQL instance creation.
+- **Staging on a hosted free-tier PostgreSQL**: Zero idle compute cost, rapid testing, instant database provisioning without waiting for Cloud SQL instance creation.
 - **Production on Cloud SQL**: High-security VPC locality, automatic daily backups, low latency inside the GCP region network, scale-to-zero compute on Cloud Run.
 
 ---
@@ -37,7 +37,7 @@ gcloud builds submit \
 
 ### Staging Pipeline (`cloudbuild.staging.yaml`)
 
-Deploy staging with Supabase (no Cloud SQL sidecar):
+Deploy staging with an external PostgreSQL URL (no Cloud SQL sidecar):
 
 ```bash
 gcloud builds submit \
@@ -54,11 +54,11 @@ All application secrets are stored in GCP Secret Manager and dynamically mapped 
 
 ### Staging Secrets (`STAGING_`)
 
-| Secret Name               | Value Description                                      | Example                                                                                  |
-| :------------------------ | :----------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| `STAGING_DATABASE_URL`    | Supabase pooled or direct PostgreSQL connection string | `postgresql://postgres.xxx:mypassword@aws-0-us-east-1.pooler.supabase.com:6543/postgres` |
-| `STAGING_SESSION_SECRET`  | 32-byte cryptographic random hex string                | Generated via `openssl rand -hex 32`                                                     |
-| `STAGING_GCS_BUCKET_NAME` | GCP Storage bucket name for staging assets             | `${PROJECT_ID}-staging-media`                                                            |
+| Secret Name               | Value Description                             | Example                                                                                  |
+| :------------------------ | :-------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| `STAGING_DATABASE_URL`    | Pooled or direct PostgreSQL connection string | `postgresql://postgres.xxx:mypassword@aws-0-us-east-1.pooler.supabase.com:6543/postgres` |
+| `STAGING_SESSION_SECRET`  | 32-byte cryptographic random hex string       | Generated via `openssl rand -hex 32`                                                     |
+| `STAGING_GCS_BUCKET_NAME` | GCP Storage bucket name for staging assets    | `${PROJECT_ID}-staging-media`                                                            |
 
 ### Production Secrets (`PROD_`)
 
@@ -262,3 +262,35 @@ gcloud beta run domain-mappings create \
 ```
 
 Follow the DNS record verification prompts displayed by GCP in your DNS provider settings (Cloudflare, Google Domains, etc.). SSL certificate provisioning is fully automated by Google Cloud.
+
+---
+
+## Search Indexing & Staging Protection
+
+Notesby decides **per request** whether a host may appear in search results. Only your production
+domain is indexable; staging, previews, `*.run.app` URLs and `localhost` never are.
+
+| Signal                                | Production domain                                | Staging / any other host             |
+| :------------------------------------ | :----------------------------------------------- | :----------------------------------- |
+| `X-Robots-Tag` header (all responses) | none (admin pages and errors: `noindex`)         | `noindex, nofollow, noarchive, …`    |
+| `<meta name="robots">`                | `index, follow, max-image-preview:large`         | `noindex, nofollow, …`               |
+| `/robots.txt`                         | Your rules (Settings → Analytics) or the default | `Disallow: /` (cannot be overridden) |
+| `/sitemap.xml`                        | Live list of published notes                     | `404`                                |
+
+The production domain is read from **Settings → SEO / Identity → Domain**, with `PUBLIC_SITE_URL` and
+`INDEXABLE_HOSTS` as fallbacks. If none is configured the site fails **closed** (noindex), so set your
+domain before launch.
+
+Staging is detected from `APP_ENV=staging` (set by `cloudbuild.staging.yaml`) **or** a Cloud Run
+service name containing `staging`, `stage`, `preview`, `dev`, `test` or `qa`.
+
+**Verify after every first deploy:**
+
+```bash
+curl -sI https://YOUR-STAGING-URL | grep -i x-robots-tag     # expect: noindex, nofollow, ...
+curl -s  https://YOUR-STAGING-URL/robots.txt                  # expect: Disallow: /
+curl -s  https://YOUR-DOMAIN/robots.txt | head                # expect your rules + a Sitemap line
+```
+
+> Both Cloud Build files use `--update-env-vars` (merge), not `--set-env-vars` (replace), so variables
+> you add in the Cloud Run console survive redeploys.

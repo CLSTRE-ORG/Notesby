@@ -1,0 +1,23 @@
+---
+// File: src/pages/admin/settings/analytics.astro
+// ============================================================
+// Notesby — Analytics & Search Engine Verifications Settings Page
+// ============================================================
+
+import SettingsPageLayout from '@/components/settings/SettingsPageLayout.astro';
+import AnalyticsVerificationSection from '@/components/settings/AnalyticsVerificationSection.astro';
+import { getSiteSettings } from '@/lib/settings';
+import { ROUTES } from '@/links';
+
+export const prerender = false;
+
+if (!Astro.locals.user) {
+  return Astro.redirect(ROUTES.ADMIN.LOGIN);
+}
+
+const settings = await getSiteSettings();
+---
+
+<SettingsPageLayout sectionId="analytics">
+  <AnalyticsVerificationSection settings={settings} />
+</SettingsPageLayout>

@@ -1,0 +1,291 @@
+---
+// File: src/components/settings/AnalyticsVerificationSection.astro
+// ============================================================
+// Notesby — Analytics & Search Engine Verifications Section
+// Configures optional GA4 Measurement ID, Google Tag Manager ID,
+// and ownership verification meta tags for Google Search Console,
+// Bing Webmaster Tools, Pinterest, and Yandex.
+// ============================================================
+
+import Icon from '@/components/Icon.astro';
+import { buildDefaultRobotsTxt, type ResolvedSiteSettings } from '@/lib/settings';
+
+interface Props {
+  settings: ResolvedSiteSettings;
+}
+
+const { settings } = Astro.props;
+const defaultRobotsTxt = buildDefaultRobotsTxt(settings.domain);
+const blockAiRobotsTxt = [
+  defaultRobotsTxt,
+  '',
+  '# Block AI training crawlers',
+  'User-agent: GPTBot',
+  'Disallow: /',
+  '',
+  'User-agent: ChatGPT-User',
+  'Disallow: /',
+  '',
+  'User-agent: ClaudeBot',
+  'Disallow: /',
+  '',
+  'User-agent: CCBot',
+  'Disallow: /',
+  '',
+  'User-agent: Google-Extended',
+  'Disallow: /',
+  '',
+  'User-agent: PerplexityBot',
+  'Disallow: /',
+  '',
+  'User-agent: Bytespider',
+  'Disallow: /',
+].join('\n');
+---
+
+<!-- Card 1: Google Analytics & Tag Manager -->
+<section class="settings-card">
+  <div class="settings-card__header">
+    <div class="settings-card__icon-wrap">
+      <Icon name="zap" size={18} />
+    </div>
+    <div>
+      <h2 class="settings-card__title">Google Analytics &amp; Tag Manager</h2>
+      <p class="settings-card__desc">
+        Optional tracking IDs injected only on public reader pages — never inside Notesby Studio.
+        Leave empty for zero tracking scripts.
+      </p>
+    </div>
+  </div>
+
+  <div class="settings-card__body">
+    <div class="form-grid form-grid--2">
+      <div class="form-group">
+        <label for="googleAnalyticsId" class="form-label">
+          Google Analytics 4 (Measurement ID)
+        </label>
+        <input
+          type="text"
+          id="googleAnalyticsId"
+          name="googleAnalyticsId"
+          class="form-input"
+          value={settings.googleAnalyticsId}
+          placeholder="G-XXXXXXXXXX"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Enter your <code>G-XXXXXXXXXX</code> ID or paste the full Google tag snippet — we extract
+          the ID automatically.
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label for="googleTagManagerId" class="form-label">
+          Google Tag Manager (Container ID)
+        </label>
+        <input
+          type="text"
+          id="googleTagManagerId"
+          name="googleTagManagerId"
+          class="form-input"
+          value={settings.googleTagManagerId}
+          placeholder="GTM-XXXXXXX"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Enter your <code>GTM-XXXXXXX</code> container ID or paste the GTM snippet. Injects both
+          <code>&lt;head&gt;</code> and <code>&lt;noscript&gt;</code> tags.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Card 2: Search Engine Ownership Verification -->
+<section class="settings-card">
+  <div class="settings-card__header">
+    <div class="settings-card__icon-wrap">
+      <Icon name="shield-check" size={18} />
+    </div>
+    <div>
+      <h2 class="settings-card__title">Search Engine Verifications</h2>
+      <p class="settings-card__desc">
+        Verify domain ownership via HTML meta tags. Paste either the verification token or the full
+        <code>&lt;meta&gt;</code> tag and we will extract the content value automatically.
+      </p>
+    </div>
+  </div>
+
+  <div class="settings-card__body">
+    <div class="form-grid form-grid--2">
+      <div class="form-group">
+        <label for="googleSiteVerificationId" class="form-label">
+          Google Search Console
+        </label>
+        <input
+          type="text"
+          id="googleSiteVerificationId"
+          name="googleSiteVerificationId"
+          class="form-input"
+          value={settings.googleSiteVerificationId}
+          placeholder="e.g. abc123XYZ... or <meta name='google-site-verification' ...>"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Emits <code>google-site-verification</code>.{' '}
+          <a
+            href="https://search.google.com/search-console"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="settings-inline-link"
+          >
+            Open Search Console ↗
+          </a>
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label for="bingSiteVerificationId" class="form-label">
+          Bing Webmaster Tools
+        </label>
+        <input
+          type="text"
+          id="bingSiteVerificationId"
+          name="bingSiteVerificationId"
+          class="form-input"
+          value={settings.bingSiteVerificationId}
+          placeholder="e.g. 1234567890ABCDEF..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Emits <code>msvalidate.01</code> (also verifies Yahoo Search).{' '}
+          <a
+            href="https://www.bing.com/webmasters"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="settings-inline-link"
+          >
+            Open Bing Webmasters ↗
+          </a>
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label for="pinterestVerificationId" class="form-label">
+          Pinterest Domain Verification
+        </label>
+        <input
+          type="text"
+          id="pinterestVerificationId"
+          name="pinterestVerificationId"
+          class="form-input"
+          value={settings.pinterestVerificationId}
+          placeholder="e.g. a1b2c3d4e5f6..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Emits <code>p:domain_verify</code> for Rich Pins &amp; domain claiming.
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label for="yandexVerificationId" class="form-label">
+          Yandex Webmaster
+        </label>
+        <input
+          type="text"
+          id="yandexVerificationId"
+          name="yandexVerificationId"
+          class="form-input"
+          value={settings.yandexVerificationId}
+          placeholder="e.g. 1234567890abcdef"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="form-help">
+          Emits <code>yandex-verification</code> for Yandex Webmaster tools.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Card 3: Robots.txt & Crawler Directives -->
+<section class="settings-card">
+  <div class="settings-card__header">
+    <div class="settings-card__icon-wrap">
+      <Icon name="search" size={18} />
+    </div>
+    <div>
+      <h2 class="settings-card__title">Robots.txt &amp; Crawler Rules</h2>
+      <p class="settings-card__desc">
+        Control how search engines and automated bots crawl your publication at{' '}
+        <a
+          href="/robots.txt"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="settings-inline-link"
+        >
+          /robots.txt ↗
+        </a>
+        . Leave empty to serve the automatic default using your canonical domain and sitemap.
+      </p>
+    </div>
+  </div>
+
+  <div class="settings-card__body">
+    <div class="form-group">
+      <div class="robots-label-row">
+        <label for="robotsTxt" class="form-label">
+          Custom robots.txt Directives (Optional)
+        </label>
+        <div class="robots-presets">
+          <button
+            type="button"
+            class="robots-preset-btn"
+            data-robots-preset="default"
+            data-robots-value={defaultRobotsTxt}
+          >
+            Load Default
+          </button>
+          <button
+            type="button"
+            class="robots-preset-btn"
+            data-robots-preset="block-ai"
+            data-robots-value={blockAiRobotsTxt}
+          >
+            Block AI Crawlers
+          </button>
+          <button
+            type="button"
+            class="robots-preset-btn robots-preset-btn--muted"
+            data-robots-preset="clear"
+            data-robots-value=""
+          >
+            Reset to Auto
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        id="robotsTxt"
+        name="robotsTxt"
+        class="form-textarea form-textarea--mono"
+        rows="8"
+        spellcheck="false"
+        placeholder={defaultRobotsTxt}
+      >{settings.robotsTxt}</textarea>
+
+      <p class="form-help">
+        When left blank, Notesby automatically serves <code>Allow: /</code>, disallows{' '}
+        <code>/admin/</code> and <code>/api/</code>, and points crawlers to{' '}
+        <code>{settings.domain.replace(/\/+$/, '')}/sitemap-index.xml</code>.
+      </p>
+    </div>
+  </div>
+</section>

@@ -64,7 +64,10 @@ steps:
       - '--update-secrets=DATABASE_URL=${_ENV}_DATABASE_URL:latest,SESSION_SECRET=${_ENV}_SESSION_SECRET:latest,GCS_BUCKET_NAME=${_ENV}_GCS_BUCKET_NAME:latest'
       # Cloud SQL Auth Proxy sidecar — connects via Unix socket (required for Cloud SQL)
       - '--add-cloudsql-instances=$PROJECT_ID:${_REGION}:${_DB_INSTANCE}'
-      - '--set-env-vars=NODE_ENV=production,HOST=0.0.0.0'
+      # --update-env-vars MERGES with existing variables (--set-env-vars would wipe any set in the console).
+      # Only the domain saved in Settings (or PUBLIC_SITE_URL / INDEXABLE_HOSTS) is indexable;
+      # the service's *.run.app URL is automatically noindex.
+      - '--update-env-vars=NODE_ENV=production,HOST=0.0.0.0,APP_ENV=production'
     waitFor: ['Push Image']
 
   # Step 4: Print live publication URL

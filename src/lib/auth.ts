@@ -6,7 +6,7 @@
 
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, lt, count } from 'drizzle-orm';
 import { db } from '@/db';
 import { users, sessions, siteSettings, type User, type Session } from '@/db/schema';
 
@@ -27,6 +27,23 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
+// Precomputed hash used to equalise login timing when the email is unknown,
+// preventing account enumeration through response-time differences.
+const DUMMY_HASH = bcrypt.hashSync('notesby-timing-equaliser', 12);
+
+export async function verifyPasswordOrDummy(
+  password: string,
+  hash: string | undefined
+): Promise<boolean> {
+  const ok = await bcrypt.compare(password, hash ?? DUMMY_HASH);
+  return hash ? ok : false;
+}
+
+/** Session tokens are stored hashed so a database leak cannot be replayed as live sessions. */
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 /**
  * Generate a cryptographically secure random session token
  */
@@ -45,12 +62,20 @@ export async function createSession(userId: string): Promise<Session> {
     .insert(sessions)
     .values({
       userId,
-      token,
+      token: hashToken(token),
       expiresAt,
     })
     .returning();
 
-  return session;
+  // Opportunistic cleanup of expired sessions (cheap, indexed on unique token scan avoided)
+  if (Math.random() < 0.05) {
+    db.delete(sessions)
+      .where(lt(sessions.expiresAt, new Date()))
+      .catch((err) => console.warn('[auth] Expired session cleanup failed:', err));
+  }
+
+  // The raw token is returned for the cookie only; the database holds its hash.
+  return { ...session, token };
 }
 
 /**
@@ -59,7 +84,7 @@ export async function createSession(userId: string): Promise<Session> {
 export async function validateSession(
   token: string
 ): Promise<{ user: User; session: Session } | null> {
-  if (!token) return null;
+  if (!token || typeof token !== 'string' || token.length > 256) return null;
 
   const now = new Date();
   const result = await db
@@ -69,7 +94,7 @@ export async function validateSession(
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.token, token), gt(sessions.expiresAt, now)))
+    .where(and(eq(sessions.token, hashToken(token)), gt(sessions.expiresAt, now)))
     .limit(1);
 
   if (result.length === 0) {
@@ -84,24 +109,40 @@ export async function validateSession(
  */
 export async function invalidateSession(token: string): Promise<void> {
   if (!token) return;
-  await db.delete(sessions).where(eq(sessions.token, token));
+  await db.delete(sessions).where(eq(sessions.token, hashToken(token)));
 }
+
+// Setup is a one-way transition (never reverts), so a positive result is cached
+// for the life of the process, saving two queries on every request.
+let setupCompletedCache = false;
 
 /**
  * Check whether the publication has been claimed and setup
  */
 export async function isSetupCompleted(): Promise<boolean> {
+  if (setupCompletedCache) return true;
   try {
     const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1)).limit(1);
 
     if (settings?.isSetupCompleted) {
+      setupCompletedCache = true;
       return true;
     }
 
-    const existingUsers = await db.select({ id: users.id }).from(users).limit(1);
-    return existingUsers.length > 0;
-  } catch (error) {
-    console.error('Error checking setup status:', error);
+    const [{ total }] = await db.select({ total: count() }).from(users);
+    if (total > 0) {
+      setupCompletedCache = true;
+      return true;
+    }
     return false;
+  } catch (error) {
+    // Fail closed: callers must never treat a database outage as "setup not completed",
+    // which would expose the unauthenticated onboarding surface.
+    console.error('Error checking setup status:', error);
+    throw error;
   }
+}
+
+export function markSetupCompleted(): void {
+  setupCompletedCache = true;
 }

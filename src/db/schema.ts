@@ -4,7 +4,17 @@
 // Defines users, sessions, siteSettings, notes, and subscribers models.
 // ============================================================
 
-import { pgTable, uuid, varchar, text, timestamp, boolean, integer } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  uuid,
+  varchar,
+  char,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  index,
+} from 'drizzle-orm/pg-core';
 
 /**
  * Users Table — Authors, Editors, and Administrators
@@ -59,6 +69,14 @@ export const siteSettings = pgTable('site_settings', {
   linkedinUrl: varchar('linkedin_url', { length: 255 }),
   githubUrl: varchar('github_url', { length: 255 }),
   contactEmail: varchar('contact_email', { length: 255 }),
+  // Analytics & Search Engine Ownership Verification
+  googleAnalyticsId: varchar('google_analytics_id', { length: 64 }),
+  googleTagManagerId: varchar('google_tag_manager_id', { length: 64 }),
+  googleSiteVerificationId: varchar('google_site_verification_id', { length: 255 }),
+  bingSiteVerificationId: varchar('bing_site_verification_id', { length: 255 }),
+  pinterestVerificationId: varchar('pinterest_verification_id', { length: 255 }),
+  yandexVerificationId: varchar('yandex_verification_id', { length: 255 }),
+  robotsTxt: text('robots_txt'),
   // Email Subscription Copy
   subscriptionEnabled: boolean('subscription_enabled').default(true),
   subscriptionSectionHeadline: varchar('subscription_section_headline', { length: 255 }),
@@ -111,6 +129,19 @@ export const subscribers = pgTable('subscribers', {
   source: varchar('source', { length: 20 }).default('section').notNull(), // 'section' | 'popup'
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+/**
+ * Rate Limits Table — shared, cross-instance request throttling (hashed keys, no PII).
+ */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: char('key', { length: 64 }).primaryKey(),
+    count: integer('count').notNull(),
+    resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('rate_limits_reset_at_idx').on(table.resetAt)]
+);
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

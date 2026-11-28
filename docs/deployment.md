@@ -64,15 +64,18 @@ Google Cloud Run provides the optimal production home for Notesby:
 
 Configure the following environment variables in your Cloud Run service:
 
-| Variable          | Example Value                                                            | Description                       |
-| :---------------- | :----------------------------------------------------------------------- | :-------------------------------- |
-| `NODE_ENV`        | `production`                                                             | Production mode                   |
-| `PORT`            | `8080`                                                                   | Default Cloud Run port            |
-| `PUBLIC_SITE_URL` | `https://yourdomain.com`                                                 | Live public publication URL       |
-| `DATABASE_URL`    | `postgresql://user:pass@/notesby?host=/cloudsql/project:region:instance` | Cloud SQL socket or host          |
-| `SESSION_SECRET`  | `(32+ character random string)`                                          | Secure session cookie signing key |
-| `GCS_BUCKET_NAME` | `notesby-media`                                                          | Production GCS bucket name        |
-| `GCP_PROJECT_ID`  | `your-gcp-project-id`                                                    | GCP Project ID                    |
+| Variable             | Example Value                                                            | Description                                                                                                        |
+| :------------------- | :----------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`           | `production`                                                             | Production mode                                                                                                    |
+| `PORT`               | `8080`                                                                   | Default Cloud Run port                                                                                             |
+| `PUBLIC_SITE_URL`    | `https://yourdomain.com`                                                 | Live public publication URL                                                                                        |
+| `DATABASE_URL`       | `postgresql://user:pass@/notesby?host=/cloudsql/project:region:instance` | Cloud SQL socket or host                                                                                           |
+| `SESSION_SECRET`     | `(32+ character random string)`                                          | Reserved (sessions are DB-backed random tokens; not read by the app today). Still provisioned by the setup script. |
+| `GCS_BUCKET_NAME`    | `notesby-media`                                                          | Production GCS bucket name                                                                                         |
+| `GCP_PROJECT_ID`     | `your-gcp-project-id`                                                    | GCP Project ID                                                                                                     |
+| `APP_ENV`            | `production` or `staging`                                                | `staging` forces noindex, a `Disallow: /` robots.txt and no sitemap. Set by the Cloud Build files.                 |
+| `INDEXABLE_HOSTS`    | `blog.example.com` (optional)                                            | Extra hostnames allowed in search results, in addition to the domain saved in Settings.                            |
+| `TRUSTED_PROXY_HOPS` | `1` (default)                                                            | Trusted proxies in front of the app, used to read the real client IP for rate limiting.                            |
 
 ### Step 2: Service Account IAM Permissions
 

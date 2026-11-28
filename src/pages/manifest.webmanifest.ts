@@ -9,8 +9,20 @@ import { getSiteSettings } from '@/lib/settings';
 
 export const prerender = false;
 
+const getIconMimeType = (url: string): string => {
+  const lower = url.toLowerCase();
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.ico')) return 'image/x-icon';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  return 'image/png';
+};
+
 export const GET: APIRoute = async () => {
   const settings = await getSiteSettings();
+  const faviconMime = getIconMimeType(settings.favicon);
+  const touchIconMime = getIconMimeType(settings.appleTouchIcon);
 
   const manifest = {
     name: settings.siteTitle,
@@ -24,21 +36,17 @@ export const GET: APIRoute = async () => {
       {
         src: settings.favicon,
         sizes: 'any',
-        type: settings.favicon.endsWith('.svg')
-          ? 'image/svg+xml'
-          : settings.favicon.endsWith('.png')
-            ? 'image/png'
-            : 'image/webp',
+        type: faviconMime,
       },
       {
         src: settings.appleTouchIcon,
         sizes: '192x192',
-        type: settings.appleTouchIcon.endsWith('.png') ? 'image/png' : 'image/webp',
+        type: touchIconMime,
       },
       {
         src: settings.appleTouchIcon,
         sizes: '512x512',
-        type: settings.appleTouchIcon.endsWith('.png') ? 'image/png' : 'image/webp',
+        type: touchIconMime,
       },
     ],
   };

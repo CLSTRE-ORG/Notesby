@@ -41,6 +41,7 @@ const client = postgres(cleanConnectionString, {
   ...(ssl ? { ssl } : {}),
   idle_timeout: 20,
   connect_timeout: 10,
+  onnotice: () => {},
 });
 
 export const db = drizzle(client, { schema });
@@ -92,6 +93,13 @@ export async function ensureSchema() {
         linkedin_url varchar(255),
         github_url varchar(255),
         contact_email varchar(255),
+        google_analytics_id varchar(64),
+        google_tag_manager_id varchar(64),
+        google_site_verification_id varchar(255),
+        bing_site_verification_id varchar(255),
+        pinterest_verification_id varchar(255),
+        yandex_verification_id varchar(255),
+        robots_txt text,
         subscription_enabled boolean DEFAULT true,
         subscription_section_headline varchar(255),
         subscription_section_subtext text,
@@ -103,6 +111,13 @@ export async function ensureSchema() {
         subscription_confirmed_subtext text,
         updated_at timestamp DEFAULT now() NOT NULL
       );
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS google_analytics_id varchar(64);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS google_tag_manager_id varchar(64);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS google_site_verification_id varchar(255);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS bing_site_verification_id varchar(255);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS pinterest_verification_id varchar(255);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS yandex_verification_id varchar(255);
+      ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS robots_txt text;
       ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS subscription_enabled boolean DEFAULT true;
       ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS subscription_section_headline varchar(255);
       ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS subscription_section_subtext text;
@@ -136,6 +151,12 @@ export async function ensureSchema() {
         created_at timestamp DEFAULT now() NOT NULL,
         updated_at timestamp DEFAULT now() NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        key char(64) PRIMARY KEY,
+        count integer NOT NULL,
+        reset_at timestamptz NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS rate_limits_reset_at_idx ON rate_limits (reset_at);
       CREATE TABLE IF NOT EXISTS subscribers (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         email varchar(255) NOT NULL UNIQUE,

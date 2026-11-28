@@ -1,0 +1,23 @@
+---
+// File: src/pages/admin/settings/subscription.astro
+// ============================================================
+// Notesby — Email Subscription Settings Page
+// ============================================================
+
+import SettingsPageLayout from '@/components/settings/SettingsPageLayout.astro';
+import SubscriptionSection from '@/components/settings/SubscriptionSection.astro';
+import { getSiteSettings } from '@/lib/settings';
+import { ROUTES } from '@/links';
+
+export const prerender = false;
+
+if (!Astro.locals.user) {
+  return Astro.redirect(ROUTES.ADMIN.LOGIN);
+}
+
+const settings = await getSiteSettings();
+---
+
+<SettingsPageLayout sectionId="subscription">
+  <SubscriptionSection settings={settings} />
+</SettingsPageLayout>

@@ -9,6 +9,7 @@ import Header from '@/components/Header.astro';
 import SEO from '@/components/SEO.astro';
 import SubscribePopup from '@/components/SubscribePopup.astro';
 import { getSiteSettings } from '@/lib/settings';
+import { sanitizeGtmId } from '@/lib/analytics';
 import { ROUTES } from '@/links';
 import '@/styles/main.scss';
 
@@ -39,6 +40,8 @@ const {
 } = Astro.props;
 
 const settings = await getSiteSettings();
+const isPublicPage = !Astro.url.pathname.startsWith('/admin');
+const gtmId = isPublicPage ? sanitizeGtmId(settings.googleTagManagerId) : '';
 ---
 
 <!doctype html>
@@ -65,6 +68,17 @@ const settings = await getSiteSettings();
     </script>
   </head>
   <body>
+    {gtmId && (
+      <noscript>
+        <iframe
+          src={`https://www.googletagmanager.com/ns.html?id=${encodeURIComponent(gtmId)}`}
+          height="0"
+          width="0"
+          style="display:none;visibility:hidden"
+          title="Google Tag Manager"
+        ></iframe>
+      </noscript>
+    )}
     {!hideNav && <Header isEssay={isEssay} />}
 
     <main>

@@ -1,0 +1,126 @@
+---
+// File: src/pages/admin/settings/index.astro
+// ============================================================
+// Notesby — Settings Index Hub
+// Clean overview with simple cards linking to each individual
+// settings page, plus quick-switch dropdown in the top bar.
+// ============================================================
+
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/Icon.astro';
+import PortalToast from '@/components/PortalToast.astro';
+import SettingsNav from '@/components/settings/SettingsNav.astro';
+import { SETTINGS_SECTIONS, type SettingsSectionId } from '@/components/settings/settings-registry';
+import { getSiteSettings } from '@/lib/settings';
+import { ROUTES } from '@/links';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(ROUTES.ADMIN.LOGIN);
+}
+
+const settings = await getSiteSettings();
+
+const hostLabel = (() => {
+  try {
+    return new URL(settings.domain).host;
+  } catch {
+    return settings.domain;
+  }
+})();
+
+const analyticsActiveParts: string[] = [];
+if (settings.googleAnalyticsId) analyticsActiveParts.push('GA4');
+if (settings.googleTagManagerId) analyticsActiveParts.push('GTM');
+const verificationCount = [
+  settings.googleSiteVerificationId,
+  settings.bingSiteVerificationId,
+  settings.pinterestVerificationId,
+  settings.yandexVerificationId,
+].filter(Boolean).length;
+if (verificationCount > 0) {
+  analyticsActiveParts.push(`${verificationCount} verified`);
+}
+if (settings.robotsTxt) {
+  analyticsActiveParts.push('robots.txt');
+}
+const analyticsStatusLabel =
+  analyticsActiveParts.length > 0 ? analyticsActiveParts.join(' · ') : 'Not configured';
+const hasAnalyticsActive = analyticsActiveParts.length > 0;
+
+const statusBySection: Record<SettingsSectionId, string> = {
+  identity: settings.siteTitle,
+  pwa: 'Manifest active',
+  reading: 'Post & About copy',
+  legal: settings.legalEntityName,
+  seo: hostLabel,
+  analytics: analyticsStatusLabel,
+  subscription: settings.subscriptionEnabled ? 'Enabled' : 'Disabled',
+};
+---
+
+<BaseLayout
+  title="Publication Settings — Notesby Studio"
+  hideNav={true}
+  hideFooter={true}
+  hidePopup={true}
+>
+  <PortalToast />
+  <div class="settings-layout settings-layout--index">
+    <SettingsNav activeSection="index" />
+
+    <main class="settings-main">
+      <div class="settings-container">
+        <div class="settings-hero">
+          <div class="settings-hero__badge">SOVEREIGN CONFIGURATION</div>
+          <h1 class="settings-hero__title">Publication Settings</h1>
+          <p class="settings-hero__subtitle">
+            Manage each area of your publication independently. Select a card below or use the
+            Settings menu above to jump directly to a section.
+          </p>
+        </div>
+
+        <div class="settings-index-grid">
+          {SETTINGS_SECTIONS.map((section) => (
+            <a href={section.href} class="settings-index-card">
+              <div class="settings-index-card__body">
+                <div class="settings-index-card__top">
+                  <div class="settings-card__icon-wrap">
+                    <Icon name={section.icon} size={18} />
+                  </div>
+                  <span
+                    class:list={[
+                      'settings-index-card__pill',
+                      {
+                        'settings-index-card__pill--active':
+                          section.id === 'pwa' ||
+                          (section.id === 'analytics' && hasAnalyticsActive) ||
+                          (section.id === 'subscription' && settings.subscriptionEnabled),
+                      },
+                    ]}
+                  >
+                    {statusBySection[section.id]}
+                  </span>
+                </div>
+
+                <h2 class="settings-index-card__title">{section.title}</h2>
+                <p class="settings-index-card__desc">{section.description}</p>
+              </div>
+
+              <div class="settings-index-card__footer">
+                <span class="settings-index-card__cta">Configure</span>
+                <Icon name="chevron-right" size={14} />
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </main>
+  </div>
+</BaseLayout>
+
+<style is:global lang="scss">
+  @use '@/styles/components/settings';
+</style>

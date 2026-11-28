@@ -686,6 +686,23 @@
   display: block;
 }
 
+.zen-inline-upload-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-md, #{ui.$spacing-md});
+  margin: var(--spacing-md, #{ui.$spacing-md}) 0;
+  border-radius: var(--border-radius-md, #{ui.$border-radius-md});
+  border: var(--border-width-bold, #{ui.$border-width-bold}) dashed
+    var(--accent-color, #{ui.$primary-accent});
+  background-color: var(--accent-light, #{ui.$primary-accent-light});
+  color: var(--accent-color, #{ui.$primary-accent});
+  font-family: var(--font-family-base, #{ui.$font-family-base});
+  font-size: var(--font-size-xs, #{ui.$font-size-xs});
+  font-weight: ui.$font-weight-medium;
+  user-select: none;
+}
+
 // Title: Newsreader serif matching live essay headings
 .zen-title-input {
   width: 100%;
@@ -764,6 +781,12 @@
   &:hover {
     background-color: rgba(7, 90, 170, 0.08);
     color: var(--accent-color, #{ui.$primary-accent});
+  }
+
+  &.is-active {
+    background-color: var(--accent-light, #{ui.$primary-accent-light});
+    color: var(--accent-color, #{ui.$primary-accent});
+    font-weight: ui.$font-weight-semibold;
   }
 
   &:active {

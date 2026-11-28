@@ -6,7 +6,15 @@
 
 import { notesConfig } from '@config';
 
-export interface JsonLdOptions {
+export interface JsonLdSiteContext {
+  siteTitle?: string;
+  authorName?: string;
+  domain?: string;
+  description?: string;
+  siteLogo?: string;
+}
+
+export interface JsonLdOptions extends JsonLdSiteContext {
   title: string;
   description: string;
   canonicalUrl: string;
@@ -20,17 +28,22 @@ export interface JsonLdOptions {
 /**
  * Generate JSON-LD schema for website home and index views.
  */
-export function generateWebsiteSchema() {
+export function generateWebsiteSchema(site?: JsonLdSiteContext) {
+  const siteTitle = site?.siteTitle || notesConfig.siteTitle;
+  const domain = (site?.domain || notesConfig.domain).replace(/\/+$/, '');
+  const description = site?.description || notesConfig.description;
+  const authorName = site?.authorName || notesConfig.authorName;
+
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: notesConfig.siteTitle,
-    url: notesConfig.domain,
-    description: notesConfig.description,
+    name: siteTitle,
+    url: domain,
+    description,
     author: {
       '@type': 'Person',
-      name: notesConfig.authorName,
-      url: `${notesConfig.domain}/about`,
+      name: authorName,
+      url: `${domain}/about`,
     },
   };
 }
@@ -39,8 +52,23 @@ export function generateWebsiteSchema() {
  * Generate JSON-LD schema for essays and note publications.
  */
 export function generateArticleSchema(options: JsonLdOptions) {
-  const { title, description, canonicalUrl, resolvedOgImage, pubDate, updatedDate, keywords } =
-    options;
+  const {
+    title,
+    description,
+    canonicalUrl,
+    resolvedOgImage,
+    pubDate,
+    updatedDate,
+    keywords,
+    siteTitle: optSiteTitle,
+    authorName: optAuthorName,
+    domain: optDomain,
+    siteLogo,
+  } = options;
+
+  const siteTitle = optSiteTitle || notesConfig.siteTitle;
+  const authorName = optAuthorName || notesConfig.authorName;
+  const domain = (optDomain || notesConfig.domain).replace(/\/+$/, '');
 
   return {
     '@context': 'https://schema.org',
@@ -58,14 +86,14 @@ export function generateArticleSchema(options: JsonLdOptions) {
     keywords: Array.isArray(keywords) ? keywords.join(', ') : keywords,
     author: {
       '@type': 'Person',
-      name: notesConfig.authorName,
-      url: notesConfig.domain,
+      name: authorName,
+      url: `${domain}/about`,
     },
     publisher: {
       '@type': 'Organization',
-      name: notesConfig.siteTitle,
-      url: notesConfig.domain,
-      logo: resolvedOgImage,
+      name: siteTitle,
+      url: domain,
+      logo: siteLogo || resolvedOgImage,
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
@@ -78,5 +106,5 @@ export function generateArticleSchema(options: JsonLdOptions) {
  * Generate context-sensitive JSON-LD structured data.
  */
 export function generateJsonLd(options: JsonLdOptions) {
-  return options.isEssay ? generateArticleSchema(options) : generateWebsiteSchema();
+  return options.isEssay ? generateArticleSchema(options) : generateWebsiteSchema(options);
 }

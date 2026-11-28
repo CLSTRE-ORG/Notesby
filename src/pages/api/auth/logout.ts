@@ -10,7 +10,12 @@ import { ROUTES } from '@/links';
 
 export const prerender = false;
 
-export const ALL: APIRoute = async ({ cookies, redirect }) => {
+// POST only: a GET (link, <img>, prefetch) from another site must never end a session.
+// Cross-origin form POSTs are rejected by Astro's checkOrigin before reaching this handler.
+export const GET: APIRoute = async () =>
+  new Response(null, { status: 405, headers: { Allow: 'POST' } });
+
+export const POST: APIRoute = async ({ cookies, redirect }) => {
   const sessionToken = cookies.get(SESSION_COOKIE_NAME)?.value;
 
   if (sessionToken) {
@@ -21,5 +26,6 @@ export const ALL: APIRoute = async ({ cookies, redirect }) => {
     path: '/',
   });
 
-  return redirect(ROUTES.ADMIN.LOGIN);
+  // 303 makes the browser follow the redirect with GET
+  return redirect(ROUTES.ADMIN.LOGIN, 303);
 };

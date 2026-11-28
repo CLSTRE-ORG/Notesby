@@ -7,7 +7,9 @@
 
 import { eq, desc, and } from 'drizzle-orm';
 import readingTime from 'reading-time';
-import { marked } from 'marked';
+import type { Renderer, Tokens } from 'marked';
+import { createSafeMarked } from '@/lib/markdown';
+import { isUuid, isSafeUrl } from '@/lib/http';
 import { getCollection } from 'astro:content';
 import { db } from '@/db';
 import { notes, type Note, type NewNote } from '@/db/schema';
@@ -88,18 +90,32 @@ export function stripMarkdownToPlainText(text: string): string {
  */
 export function parseMarkdown(content: string): { html: string; headings: NoteHeading[] } {
   const headings: NoteHeading[] = [];
-  const renderer = new marked.Renderer();
+  const usedSlugs = new Map<string, number>();
 
-  renderer.heading = function ({ text, depth }: { text: string; depth: number }) {
-    const rawText = text.replace(/<[^>]*>/g, '').trim();
-    const slug = generateSlug(rawText);
-    headings.push({ depth, slug, text: rawText });
-    return `<h${depth} id="${slug}">${text}</h${depth}>`;
+  const allocateSlug = (rawText: string, preferredSlug?: string): string => {
+    const base = preferredSlug || generateSlug(rawText);
+    const count = usedSlugs.get(base) || 0;
+    usedSlugs.set(base, count + 1);
+    return count === 0 ? base : `${base}-${count + 1}`;
   };
 
-  let html = (marked.parse(content || '', { renderer, async: false }) as string) || '';
+  const md = createSafeMarked();
+  md.use({
+    renderer: {
+      heading(this: Renderer, token: Tokens.Heading) {
+        const text = this.parser.parseInline(token.tokens);
+        const depth = token.depth;
+        const rawText = text.replace(/<[^>]*>/g, '').trim();
+        const slug = allocateSlug(rawText);
+        headings.push({ depth, slug, text: rawText });
+        return `<h${depth} id="${slug}">${text}</h${depth}>\n`;
+      },
+    },
+  });
 
-  // Ensure any existing HTML headings without IDs receive slugs and are tracked for TOC
+  let html = (md.parse(content || '', { async: false }) as string) || '';
+
+  // Ensure any existing raw HTML headings without IDs receive unique slugs and are tracked for TOC
   const headingRegex = /<h([1-6])([^>]*)>(.*?)<\/h\1>/gi;
   html = html.replace(headingRegex, (match, depthStr, attrs, text) => {
     const depth = parseInt(depthStr, 10);
@@ -107,11 +123,12 @@ export function parseMarkdown(content: string): { html: string; headings: NoteHe
     if (!rawText) return match;
 
     const idMatch = attrs.match(/id="([^"]+)"/);
-    const slug = idMatch ? idMatch[1] : generateSlug(rawText);
-
-    if (!headings.some((h) => h.slug === slug)) {
-      headings.push({ depth, slug, text: rawText });
+    if (idMatch && headings.some((h) => h.slug === idMatch[1])) {
+      return match;
     }
+
+    const slug = allocateSlug(rawText, idMatch ? idMatch[1] : undefined);
+    headings.push({ depth, slug, text: rawText });
 
     if (!attrs.includes('id=')) {
       return `<h${depth} id="${slug}"${attrs}>${text}</h${depth}>`;
@@ -127,6 +144,17 @@ export function parseMarkdown(content: string): { html: string; headings: NoteHe
  */
 export async function listNotesByAuthor(authorId: string): Promise<Note[]> {
   return db.select().from(notes).where(eq(notes.authorId, authorId)).orderBy(desc(notes.updatedAt));
+}
+
+/**
+ * List notes visible to a portal user: admins see every note in the publication
+ * so no published note can ever appear on the live site without appearing in the portal.
+ */
+export async function listNotesForUser(userId: string, role?: string): Promise<Note[]> {
+  if (role === 'admin') {
+    return db.select().from(notes).orderBy(desc(notes.updatedAt));
+  }
+  return listNotesByAuthor(userId);
 }
 
 /**
@@ -223,6 +251,7 @@ export async function getAllFeedNotes(): Promise<NoteCardItem[]> {
  * Get a single note by ID
  */
 export async function getNoteById(id: string, authorId?: string): Promise<Note | null> {
+  if (!isUuid(id)) return null;
   const conditions = authorId
     ? and(eq(notes.id, id), eq(notes.authorId, authorId))
     : eq(notes.id, id);
@@ -243,49 +272,114 @@ export async function getNoteBySlug(slug: string): Promise<Note | null> {
  * Create a new blank or titled draft note
  */
 export async function createNoteDraft(authorId: string, initialTitle?: string): Promise<Note> {
-  const title = initialTitle?.trim() || 'Untitled Note';
-  let baseSlug = generateSlug(title);
-  let finalSlug = baseSlug;
-  let counter = 1;
+  const title =
+    (typeof initialTitle === 'string' ? initialTitle : '').trim().slice(0, 255) || 'Untitled Note';
+  const baseSlug = generateSlug(title).slice(0, 200);
 
-  // Ensure unique slug
-  while (await getNoteBySlug(finalSlug)) {
-    finalSlug = `${baseSlug}-${counter}`;
-    counter++;
+  // The UNIQUE constraint is the source of truth; retry on collision so
+  // concurrent creations can never fail with a raw database error.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const finalSlug =
+      attempt === 0
+        ? baseSlug
+        : attempt < 6
+          ? `${baseSlug}-${attempt}`
+          : `${baseSlug}-${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      const [newNote] = await db
+        .insert(notes)
+        .values({
+          title,
+          slug: finalSlug,
+          authorId,
+          category: 'Essays',
+          status: 'draft',
+          content: '',
+          excerpt: '',
+          readingTime: '1 min read',
+        })
+        .returning();
+      return newNote;
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+    }
+  }
+  throw new Error('Could not allocate a unique slug');
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && (err as { code?: string }).code === '23505');
+}
+
+export type NoteUpdateInput = Partial<{
+  title: string;
+  subtitle: string;
+  category: string;
+  content: string;
+  excerpt: string;
+  tags: string[];
+  coverImage: string | null;
+}>;
+
+/**
+ * Validate & normalise an untrusted note update payload.
+ * Returns an error string when any field has the wrong type or exceeds limits.
+ */
+export function parseNoteUpdate(
+  body: Record<string, unknown>
+): { data: NoteUpdateInput } | { error: string } {
+  const data: NoteUpdateInput = {};
+  const str = (key: string, max: number): string | null | undefined => {
+    const v = body[key];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string') return null;
+    return v.length > max ? null : v;
+  };
+
+  for (const [key, max] of [
+    ['title', 255],
+    ['subtitle', 2000],
+    ['category', 50],
+    ['content', 1_000_000],
+    ['excerpt', 2000],
+  ] as const) {
+    const v = str(key, max);
+    if (v === null) return { error: `Invalid "${key}" (must be text, max ${max} characters).` };
+    if (v !== undefined) data[key] = v;
   }
 
-  const [newNote] = await db
-    .insert(notes)
-    .values({
-      title,
-      slug: finalSlug,
-      authorId,
-      category: 'Essays',
-      status: 'draft',
-      content: '',
-      excerpt: '',
-      readingTime: '1 min read',
-    })
-    .returning();
+  if (body.tags !== undefined) {
+    if (
+      !Array.isArray(body.tags) ||
+      body.tags.length > 30 ||
+      body.tags.some((t) => typeof t !== 'string' || t.length > 50)
+    ) {
+      return { error: 'Invalid "tags" (max 30 tags, 50 characters each).' };
+    }
+    data.tags = (body.tags as string[]).map((t) => t.trim()).filter(Boolean);
+  }
 
-  return newNote;
+  if (body.coverImage !== undefined) {
+    if (body.coverImage === null || body.coverImage === '') {
+      data.coverImage = null;
+    } else if (typeof body.coverImage === 'string' && isSafeUrl(body.coverImage, true)) {
+      data.coverImage = body.coverImage.trim();
+    } else {
+      return { error: 'Invalid "coverImage" URL.' };
+    }
+  }
+
+  return { data };
 }
 
 /**
- * Update an existing note (used by debounced auto-save & edit forms)
+ * Update an existing note (used by debounced auto-save & edit forms).
+ * Pass authorId as undefined for admin-level updates across all publication notes.
  */
 export async function updateNote(
   id: string,
-  authorId: string,
-  data: Partial<{
-    title: string;
-    subtitle?: string;
-    category: string;
-    content: string;
-    excerpt?: string;
-    tags?: string[];
-    coverImage?: string;
-  }>
+  authorId: string | undefined,
+  data: NoteUpdateInput
 ): Promise<Note | null> {
   const existing = await getNoteById(id, authorId);
   if (!existing) return null;
@@ -300,7 +394,7 @@ export async function updateNote(
   }
 
   if (data.title !== undefined) {
-    const trimmedTitle = data.title.trim() || 'Untitled Note';
+    const trimmedTitle = data.title.trim().slice(0, 255) || 'Untitled Note';
     updatePayload.title = trimmedTitle;
 
     // If the slug is still the default 'untitled-note' or if in draft state, update slug cleanly
@@ -308,7 +402,7 @@ export async function updateNote(
       trimmedTitle !== 'Untitled Note' &&
       (existing.slug.startsWith('untitled-note') || existing.status === 'draft')
     ) {
-      let baseSlug = generateSlug(trimmedTitle);
+      const baseSlug = generateSlug(trimmedTitle).slice(0, 200);
       let candidateSlug = baseSlug;
       let counter = 1;
       while (true) {
@@ -340,21 +434,32 @@ export async function updateNote(
     updatePayload.coverImage = data.coverImage;
   }
 
-  const [updated] = await db
-    .update(notes)
-    .set(updatePayload)
-    .where(and(eq(notes.id, id), eq(notes.authorId, authorId)))
-    .returning();
+  const whereClause = authorId
+    ? and(eq(notes.id, id), eq(notes.authorId, authorId))
+    : eq(notes.id, id);
 
-  return updated || null;
+  try {
+    const [updated] = await db.update(notes).set(updatePayload).where(whereClause).returning();
+    return updated || null;
+  } catch (err) {
+    // Slug raced with a concurrent save: keep the existing slug and retry once.
+    if (!isUniqueViolation(err) || !updatePayload.slug) throw err;
+    delete updatePayload.slug;
+    const [updated] = await db.update(notes).set(updatePayload).where(whereClause).returning();
+    return updated || null;
+  }
 }
 
 /**
  * Publish a note or publish pending draft updates to a live note
  */
-export async function publishNote(id: string, authorId: string): Promise<Note | null> {
+export async function publishNote(id: string, authorId?: string): Promise<Note | null> {
   const existing = await getNoteById(id, authorId);
   if (!existing) return null;
+
+  const whereClause = authorId
+    ? and(eq(notes.id, id), eq(notes.authorId, authorId))
+    : eq(notes.id, id);
 
   const [updated] = await db
     .update(notes)
@@ -369,7 +474,7 @@ export async function publishNote(id: string, authorId: string): Promise<Note | 
       publishedAt: existing.publishedAt || new Date(),
       updatedAt: new Date(),
     })
-    .where(and(eq(notes.id, id), eq(notes.authorId, authorId)))
+    .where(whereClause)
     .returning();
 
   return updated || null;
@@ -378,9 +483,13 @@ export async function publishNote(id: string, authorId: string): Promise<Note | 
 /**
  * Unpublish a note (revert back to draft)
  */
-export async function unpublishNote(id: string, authorId: string): Promise<Note | null> {
+export async function unpublishNote(id: string, authorId?: string): Promise<Note | null> {
   const existing = await getNoteById(id, authorId);
   if (!existing) return null;
+
+  const whereClause = authorId
+    ? and(eq(notes.id, id), eq(notes.authorId, authorId))
+    : eq(notes.id, id);
 
   const [updated] = await db
     .update(notes)
@@ -389,7 +498,7 @@ export async function unpublishNote(id: string, authorId: string): Promise<Note 
       hasUnpublishedChanges: false,
       updatedAt: new Date(),
     })
-    .where(and(eq(notes.id, id), eq(notes.authorId, authorId)))
+    .where(whereClause)
     .returning();
 
   return updated || null;
@@ -400,7 +509,7 @@ export async function unpublishNote(id: string, authorId: string): Promise<Note 
  */
 export async function togglePublishNote(
   id: string,
-  authorId: string,
+  authorId?: string,
   action?: 'publish' | 'unpublish'
 ): Promise<Note | null> {
   const existing = await getNoteById(id, authorId);
@@ -429,11 +538,12 @@ export async function togglePublishNote(
 /**
  * Delete a note
  */
-export async function deleteNote(id: string, authorId: string): Promise<boolean> {
-  const result = await db
-    .delete(notes)
-    .where(and(eq(notes.id, id), eq(notes.authorId, authorId)))
-    .returning();
+export async function deleteNote(id: string, authorId?: string): Promise<boolean> {
+  if (!isUuid(id)) return false;
+  const whereClause = authorId
+    ? and(eq(notes.id, id), eq(notes.authorId, authorId))
+    : eq(notes.id, id);
+  const result = await db.delete(notes).where(whereClause).returning();
 
   return result.length > 0;
 }

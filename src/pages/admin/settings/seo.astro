@@ -1,0 +1,23 @@
+---
+// File: src/pages/admin/settings/seo.astro
+// ============================================================
+// Notesby — SEO & Social Profiles Settings Page
+// ============================================================
+
+import SettingsPageLayout from '@/components/settings/SettingsPageLayout.astro';
+import SeoSocialSection from '@/components/settings/SeoSocialSection.astro';
+import { getSiteSettings } from '@/lib/settings';
+import { ROUTES } from '@/links';
+
+export const prerender = false;
+
+if (!Astro.locals.user) {
+  return Astro.redirect(ROUTES.ADMIN.LOGIN);
+}
+
+const settings = await getSiteSettings();
+---
+
+<SettingsPageLayout sectionId="seo">
+  <SeoSocialSection settings={settings} />
+</SettingsPageLayout>

@@ -71,11 +71,7 @@ const isEnabled = settings.subscriptionEnabled && settings.subscriptionPopupEnab
         />
         <button type="submit" id="subscribe-popup-btn" class="subscribe-popup__btn">
           <span class="subscribe-popup__btn-text">
-            {settings.subscriptionPopupSubtext
-              ? settings.subscriptionPopupHeadline.includes('go')
-                ? 'Subscribe'
-                : 'Subscribe'
-              : 'Subscribe'}
+            {settings.subscriptionSectionCtaLabel || 'Subscribe'}
           </span>
           <span class="subscribe-popup__btn-spinner" aria-hidden="true"></span>
         </button>
@@ -154,12 +150,12 @@ const isEnabled = settings.subscriptionEnabled && settings.subscriptionPopupEnab
       }
     }
 
-    // ── Trigger: 70% Scroll depth (mobile / all) ──────────────────────────
+    // ── Trigger: 70% Scroll depth (mobile only) ──────────────────────────
     function onScroll() {
       const isMobile = window.innerWidth < DESKTOP_BREAKPOINT;
       const scrolled = window.scrollY + window.innerHeight;
       const total = document.documentElement.scrollHeight;
-      if ((isMobile || true) && scrolled / total >= SCROLL_THRESHOLD) {
+      if (isMobile && total > window.innerHeight + 100 && scrolled / total >= SCROLL_THRESHOLD) {
         showPopup();
         window.removeEventListener('scroll', onScroll, { capture: false } as EventListenerOptions);
       }

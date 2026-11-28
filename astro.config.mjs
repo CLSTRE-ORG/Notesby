@@ -6,7 +6,6 @@
 
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
-import sitemap from '@astrojs/sitemap';
 import node from '@astrojs/node';
 import { fileURLToPath } from 'node:url';
 
@@ -17,12 +16,16 @@ export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || 'https://example.com',
   output: 'static',
   security: {
+    // Deliberately OFF. Behind Cloud Run's TLS proxy Astro derives the request origin as
+    // "localhost", so its built-in check rejects every legitimate form/upload POST (403).
+    // CSRF protection is enforced in src/middleware.ts instead, by comparing the Origin header
+    // with the real Host / X-Forwarded-Host headers for every state-changing request.
     checkOrigin: false,
   },
   adapter: node({
     mode: 'standalone',
   }),
-  integrations: [mdx(), sitemap()],
+  integrations: [mdx()],
   markdown: {
     shikiConfig: {
       themes: {

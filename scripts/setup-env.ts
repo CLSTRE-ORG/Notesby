@@ -23,6 +23,7 @@ function getLocalEnvValues(): Record<string, string> {
       const [key, ...valueParts] = trimmed.split('=');
       if (key) values[key.trim()] = valueParts.join('=').trim();
     });
+    console.log('📖 Loaded values from /.env.local');
   }
   return values;
 }
@@ -64,7 +65,9 @@ function hydrate(): void {
     NOTESBY_SETUP_COMPLETED: getVal('NOTESBY_SETUP_COMPLETED') || 'false',
     GCS_BUCKET_NAME: getVal('GCS_BUCKET_NAME') || 'notesby-media',
     STORAGE_EMULATOR_HOST: getVal('STORAGE_EMULATOR_HOST') || 'http://127.0.0.1:4443',
-    GCS_PUBLIC_URL: getVal('GCS_PUBLIC_URL') || 'http://localhost:4443',
+    GCS_PUBLIC_URL: getVal('GCS_PUBLIC_URL') || '',
+    // OpenRouter requires ANTHROPIC_API_KEY to be empty string
+    ANTHROPIC_API_KEY: localValues['ANTHROPIC_API_KEY'] || '',
   };
 
   const templatePath = path.join(ROOT_DIR, '.env.template');

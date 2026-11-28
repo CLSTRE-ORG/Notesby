@@ -18,10 +18,8 @@ interface Props {
 
 const { isEssay = false } = Astro.props;
 const settings = await getSiteSettings();
-const avatarUrl =
-  settings.authorAvatar && settings.authorAvatar !== '/images/avatar-placeholder.svg'
-    ? settings.authorAvatar
-    : '';
+const hasCustomAvatar = Boolean(settings.authorAvatar && settings.authorAvatar.trim() !== '');
+const brandImageUrl = hasCustomAvatar ? settings.authorAvatar : settings.siteLogo;
 const authorName = settings.authorName;
 const initials = authorName
   .split(' ')
@@ -42,11 +40,13 @@ const currentPath = Astro.url.pathname;
             <Icon name="arrow-left" size={16} />
           </span>
         )}
-        <div class="site-header__avatar">
-          {avatarUrl ? (
+        <div
+          class:list={['site-header__avatar', { 'site-header__avatar--mark': !hasCustomAvatar }]}
+        >
+          {brandImageUrl ? (
             <>
               <img
-                src={avatarUrl}
+                src={brandImageUrl}
                 alt={authorName}
                 class="avatar-img"
                 onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';"
@@ -205,6 +205,11 @@ const currentPath = Astro.url.pathname;
         var(--border-color, #{ui.$border-light});
       box-shadow: ui.$shadow-sm;
       flex-shrink: 0;
+
+      &--mark {
+        border-radius: var(--border-radius-base, #{ui.$border-radius-base});
+        border-color: transparent;
+      }
 
       &--logo {
         width: auto;

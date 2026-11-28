@@ -16,27 +16,35 @@ interface Props {
 }
 
 const { headings = [] } = Astro.props;
-// Filter to top level headings (h2, h3)
-const filteredHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+// Filter to top level headings (h2, h3) and track clean sequential H2 numbers
+let h2Count = 0;
+const filteredHeadings = headings
+  .filter((h) => h.depth === 2 || h.depth === 3)
+  .map((h) => ({
+    ...h,
+    h2Number: h.depth === 2 ? ++h2Count : null,
+  }));
 ---
 
-<aside class="toc" id="toc-sidebar" aria-label="Table of contents">
-  <div class="toc__inner">
-    <div class="toc__title">Contents</div>
-    <nav class="toc__nav">
-      <ul class="toc__list">
-        {filteredHeadings.map((heading, idx) => (
-          <li class:list={['toc__item', `toc__item--depth-${heading.depth}`]}>
-            <a href={`#${heading.slug}`} class="toc__link" data-slug={heading.slug}>
-              {heading.depth === 2 && <span class="toc__number">{idx + 1}. </span>}
-              <span class="toc__text">{heading.text}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  </div>
-</aside>
+{filteredHeadings.length > 0 && (
+  <aside class="toc" id="toc-sidebar" aria-label="Table of contents">
+    <div class="toc__inner">
+      <div class="toc__title">Contents</div>
+      <nav class="toc__nav">
+        <ul class="toc__list">
+          {filteredHeadings.map((heading) => (
+            <li class:list={['toc__item', `toc__item--depth-${heading.depth}`]}>
+              <a href={`#${heading.slug}`} class="toc__link" data-slug={heading.slug}>
+                {heading.h2Number !== null && <span class="toc__number">{heading.h2Number}. </span>}
+                <span class="toc__text">{heading.text}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  </aside>
+)}
 
 <style lang="scss">
   .toc {

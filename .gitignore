@@ -8,6 +8,10 @@ dist/
 .env.production
 .env.local
 
+# Claude Code & Agents Local
+.claude/
+.claude.json
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

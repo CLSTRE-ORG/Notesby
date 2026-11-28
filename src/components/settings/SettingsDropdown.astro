@@ -1,0 +1,131 @@
+---
+// File: src/components/settings/SettingsDropdown.astro
+// ============================================================
+// Notesby — Settings Quick-Switch Dropdown
+// Accessible dropdown menu for jumping to the settings overview
+// or directly into any individual settings page.
+// ============================================================
+
+import Icon from '@/components/Icon.astro';
+import { ROUTES } from '@/links';
+import { SETTINGS_SECTIONS, type SettingsSectionId } from '@/components/settings/settings-registry';
+
+interface Props {
+  activeSection?: SettingsSectionId | 'index';
+  label?: string;
+}
+
+const { activeSection, label } = Astro.props;
+const currentMeta =
+  activeSection && activeSection !== 'index'
+    ? SETTINGS_SECTIONS.find((s) => s.id === activeSection)
+    : undefined;
+const buttonLabel = label || currentMeta?.shortTitle || 'Settings';
+---
+
+<div class="settings-dropdown" data-settings-dropdown>
+  <button
+    type="button"
+    class="settings-dropdown__trigger"
+    aria-haspopup="menu"
+    aria-expanded="false"
+    data-settings-dropdown-trigger
+  >
+    <Icon name="settings" size={14} />
+    <span class="settings-dropdown__label">{buttonLabel}</span>
+    <span class="settings-dropdown__caret" aria-hidden="true">
+      <Icon name="chevron-right" size={12} />
+    </span>
+  </button>
+
+  <div class="settings-dropdown__menu" role="menu" data-settings-dropdown-menu>
+    <a
+      href={ROUTES.ADMIN.SETTINGS}
+      role="menuitem"
+      class:list={[
+        'settings-dropdown__item',
+        'settings-dropdown__item--overview',
+        { 'is-active': activeSection === 'index' },
+      ]}
+    >
+      <span class="settings-dropdown__item-icon">
+        <Icon name="settings" size={14} />
+      </span>
+      <span class="settings-dropdown__item-text">All Settings</span>
+      {activeSection === 'index' && <span class="settings-dropdown__active-dot" />}
+    </a>
+
+    <div class="settings-dropdown__divider" role="separator"></div>
+
+    {SETTINGS_SECTIONS.map((section) => {
+      const isActive = activeSection === section.id;
+      return (
+        <a
+          href={section.href}
+          role="menuitem"
+          class:list={['settings-dropdown__item', { 'is-active': isActive }]}
+        >
+          <span class="settings-dropdown__item-icon">
+            <Icon name={section.icon} size={14} />
+          </span>
+          <span class="settings-dropdown__item-text">{section.shortTitle}</span>
+          {isActive && <span class="settings-dropdown__active-dot" />}
+        </a>
+      );
+    })}
+  </div>
+</div>
+
+<script>
+  function initSettingsDropdowns() {
+    const dropdowns = document.querySelectorAll<HTMLElement>('[data-settings-dropdown]');
+
+    const closeAll = (except?: HTMLElement) => {
+      dropdowns.forEach((dd) => {
+        if (dd === except) return;
+        dd.classList.remove('is-open');
+        const trigger = dd.querySelector<HTMLButtonElement>('[data-settings-dropdown-trigger]');
+        trigger?.setAttribute('aria-expanded', 'false');
+      });
+    };
+
+    dropdowns.forEach((dropdown) => {
+      if (dropdown.dataset.bound === 'true') return;
+      dropdown.dataset.bound = 'true';
+
+      const trigger = dropdown.querySelector<HTMLButtonElement>('[data-settings-dropdown-trigger]');
+      if (!trigger) return;
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !dropdown.classList.contains('is-open');
+        closeAll(dropdown);
+        dropdown.classList.toggle('is-open', willOpen);
+        trigger.setAttribute('aria-expanded', String(willOpen));
+      });
+    });
+
+    if (
+      !(window as Window & { __notesbySettingsDropdownGlobalBound?: boolean })
+        .__notesbySettingsDropdownGlobalBound
+    ) {
+      (
+        window as Window & { __notesbySettingsDropdownGlobalBound?: boolean }
+      ).__notesbySettingsDropdownGlobalBound = true;
+
+      document.addEventListener('click', (e) => {
+        const target = e.target as Node | null;
+        const clickedInside = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-settings-dropdown]')
+        ).some((dd) => target && dd.contains(target));
+        if (!clickedInside) closeAll();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAll();
+      });
+    }
+  }
+
+  initSettingsDropdowns();
+</script>

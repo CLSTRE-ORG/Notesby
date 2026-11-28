@@ -12,7 +12,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Storage Configuration
-const emulatorHost = process.env.STORAGE_EMULATOR_HOST;
+// The SDK reads STORAGE_EMULATOR_HOST itself (and mishandles it), so we remove it from the
+// environment after reading. This module can be evaluated more than once per process
+// (HMR, separately bundled chunks), so the value is remembered on globalThis; otherwise a
+// second evaluation would see no emulator host and silently target real Google Cloud.
+const globalStore = globalThis as typeof globalThis & { __notesbyStorageEmulatorHost?: string };
+if (process.env.STORAGE_EMULATOR_HOST) {
+  globalStore.__notesbyStorageEmulatorHost = process.env.STORAGE_EMULATOR_HOST;
+}
+const emulatorHost = globalStore.__notesbyStorageEmulatorHost;
+export const isLocalEmulatorMode = Boolean(emulatorHost);
 const bucketName = process.env.GCS_BUCKET_NAME || 'notesby-media';
 const projectId = process.env.GCP_PROJECT_ID || (emulatorHost ? 'notesby-local' : undefined);
 
@@ -62,20 +71,40 @@ export async function ensureBucket(): Promise<boolean> {
  * Compute the public URL for an asset stored in GCS or local storage.
  */
 export function getPublicUrl(filename: string): string {
-  // 1. If explicit public prefix is set (e.g. CDN or reverse proxy)
-  if (process.env.GCS_PUBLIC_URL) {
-    const base = process.env.GCS_PUBLIC_URL.replace(/\/$/, '');
+  const configuredPublicUrl = process.env.GCS_PUBLIC_URL?.trim();
+  const isEmulatorPublicUrl = Boolean(
+    configuredPublicUrl &&
+    (configuredPublicUrl.includes('localhost:4443') ||
+      configuredPublicUrl.includes('127.0.0.1:4443'))
+  );
+
+  // 1. In local emulator mode, always route through the same-origin sovereign media proxy
+  // (/api/media/<filename>) to avoid CORS, container port isolation, and remote port-forwarding issues.
+  if (emulatorHost || isEmulatorPublicUrl) {
+    return `/api/media/${filename}`;
+  }
+
+  // 2. If explicit external CDN / reverse-proxy public prefix is configured
+  if (configuredPublicUrl) {
+    const base = configuredPublicUrl.replace(/\/$/, '');
     return `${base}/${bucketName}/${filename}`;
   }
 
-  // 2. In production Cloud Run without custom CDN, use standard GCS public URL
-  if (!emulatorHost && process.env.K_SERVICE) {
+  // 3. In production Cloud Run without custom CDN, use standard GCS public URL
+  if (process.env.K_SERVICE) {
     return `https://storage.googleapis.com/${bucketName}/${filename}`;
   }
 
-  // 3. In local development or unified sovereign media proxy mode:
-  // Route through the application's own port to eliminate CORS and port-forwarding issues
+  // 4. Unified sovereign media proxy fallback
   return `/api/media/${filename}`;
+}
+
+function writeLocalMirror(filename: string, buffer: Buffer): void {
+  const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
 }
 
 /**
@@ -103,6 +132,15 @@ export async function uploadMedia(
       },
     });
 
+    // In local emulator mode, also keep a local disk mirror so media survives emulator restarts
+    if (emulatorHost) {
+      try {
+        writeLocalMirror(filename, buffer);
+      } catch {
+        // Best-effort mirror; GCS upload already succeeded
+      }
+    }
+
     const publicUrl = getPublicUrl(filename);
     console.log(`✅ [GCS Storage] Uploaded "${filename}" (${buffer.length} bytes) -> ${publicUrl}`);
     return publicUrl;
@@ -113,13 +151,7 @@ export async function uploadMedia(
     );
 
     // Fallback: Save to local public/uploads directory
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-
-    const localFilePath = path.join(uploadsDir, filename);
-    fs.writeFileSync(localFilePath, buffer);
+    writeLocalMirror(filename, buffer);
 
     return `/api/media/${filename}`;
   }

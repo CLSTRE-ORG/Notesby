@@ -8,6 +8,7 @@
 import checkSvg from '@/assets/icons/check.svg?raw';
 import alertSvg from '@/assets/icons/alert.svg?raw';
 import helpCircleSvg from '@/assets/icons/help-circle.svg?raw';
+import { extractMeasurementId, extractGtmId, extractVerificationToken } from '@/lib/analytics';
 
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -240,7 +241,7 @@ export function initSettingsClient() {
 
   const logoStatusLabel = document.getElementById('logo-status-label');
   const uploadLogoBtnText = document.getElementById('upload-logo-btn-text');
-  const DEFAULT_LOGO_FALLBACK = '/images/notesby-logo-black.svg';
+  const DEFAULT_LOGO_FALLBACK = '/images/notesby-mark.png';
 
   logoFileInput?.addEventListener('change', () => {
     if (logoFileInput) {
@@ -272,8 +273,58 @@ export function initSettingsClient() {
     showPortalNotification(
       'info',
       'Logo Reset',
-      'Platform default SVG logo restored. Click Save Changes to confirm.'
+      'Default Notesby mark restored. Click Save Changes to confirm.'
     );
+  });
+
+  // Smart extraction for GA4, GTM, and search engine verification inputs
+  const gaInput = document.getElementById('googleAnalyticsId') as HTMLInputElement | null;
+  const gtmInput = document.getElementById('googleTagManagerId') as HTMLInputElement | null;
+  const verificationInputs = [
+    'googleSiteVerificationId',
+    'bingSiteVerificationId',
+    'pinterestVerificationId',
+    'yandexVerificationId',
+  ]
+    .map((id) => document.getElementById(id) as HTMLInputElement | null)
+    .filter((el): el is HTMLInputElement => Boolean(el));
+
+  gaInput?.addEventListener('blur', () => {
+    const cleaned = extractMeasurementId(gaInput.value);
+    if (cleaned !== gaInput.value) {
+      gaInput.value = cleaned;
+      markDirty();
+    }
+  });
+
+  gtmInput?.addEventListener('blur', () => {
+    const cleaned = extractGtmId(gtmInput.value);
+    if (cleaned !== gtmInput.value) {
+      gtmInput.value = cleaned;
+      markDirty();
+    }
+  });
+
+  verificationInputs.forEach((input) => {
+    input.addEventListener('blur', () => {
+      const cleaned = extractVerificationToken(input.value);
+      if (cleaned !== input.value) {
+        input.value = cleaned;
+        markDirty();
+      }
+    });
+  });
+
+  // Robots.txt preset buttons
+  const robotsTextarea = document.getElementById('robotsTxt') as HTMLTextAreaElement | null;
+  document.querySelectorAll<HTMLButtonElement>('[data-robots-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!robotsTextarea) return;
+      const presetValue = btn.getAttribute('data-robots-value') ?? '';
+      robotsTextarea.value = presetValue;
+      robotsTextarea.focus();
+      markDirty();
+    });
   });
 
   faviconFileInput?.addEventListener('change', () => {
@@ -308,10 +359,13 @@ export function initSettingsClient() {
     const payload: Record<string, unknown> = Object.fromEntries(formData.entries());
 
     // Checkbox fields serialize as 'on' when checked, absent when unchecked.
-    // Convert known boolean toggles to actual booleans for the API.
+    // Only include boolean fields that are actually rendered inside this page's form
+    // so saving one settings page never overwrites toggles from another page.
     const booleanFields = ['subscriptionEnabled', 'subscriptionPopupEnabled'];
     for (const field of booleanFields) {
-      payload[field] = formData.has(field);
+      if (form.querySelector(`input[name="${field}"]`)) {
+        payload[field] = formData.has(field);
+      }
     }
 
     try {

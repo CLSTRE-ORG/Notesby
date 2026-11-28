@@ -17,7 +17,7 @@ import WritingGuideModal from '@/components/WritingGuideModal.astro';
 import LinkModal from '@/components/LinkModal.astro';
 import EditorHeader from '@/components/editor/EditorHeader.astro';
 import EditorCanvas from '@/components/editor/EditorCanvas.astro';
-import { getNoteById, parseMarkdown, getAllFeedNotes, listNotesByAuthor } from '@/lib/notes';
+import { getNoteById, parseMarkdown, getAllFeedNotes, listNotesForUser } from '@/lib/notes';
 import { notesConfig } from '@config';
 import { ROUTES } from '@/links';
 
@@ -33,7 +33,8 @@ if (!id) {
   return Astro.redirect(ROUTES.ADMIN.ROOT);
 }
 
-const note = await getNoteById(id, user.id);
+const scopedAuthorId = user.role === 'admin' ? undefined : user.id;
+const note = await getNoteById(id, scopedAuthorId);
 if (!note) {
   return Astro.redirect(ROUTES.ADMIN.ROOT);
 }
@@ -46,7 +47,7 @@ const categories = notesConfig.categories?.map((c) => c.name) || [
 const isPublished = note.status === 'published';
 
 // Fetch available internal notes for seamless cross-linking in the Link Modal
-const authorNotes = await listNotesByAuthor(user.id);
+const authorNotes = await listNotesForUser(user.id, user.role);
 const allFeedNotes = await getAllFeedNotes();
 const noteMap = new Map<string, { slug: string; title: string; category: string }>();
 for (const n of allFeedNotes) {
@@ -59,6 +60,9 @@ for (const n of authorNotes) {
 }
 const internalNotes = Array.from(noteMap.values());
 
+// Prevent browser/bfcache stale snapshots when navigating back to edit a draft
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+
 // Parse stored markdown into rich initial HTML so headings & blocks render bold and true-to-life on load
 const { html: initialContentHtml } = parseMarkdown(note.content || '');
 ---
@@ -67,6 +71,7 @@ const { html: initialContentHtml } = parseMarkdown(note.content || '');
   title={`${note.title || 'Untitled Note'} — Notesby Studio`}
   hideNav={true}
   hideFooter={true}
+  hidePopup={true}
 >
   <div
     class="zen-layout"
@@ -75,6 +80,7 @@ const { html: initialContentHtml } = parseMarkdown(note.content || '');
     data-initial-status={note.status}
     data-initial-cover-image={note.coverImage || ''}
     data-has-unpublished-changes={note.hasUnpublishedChanges ? 'true' : 'false'}
+    data-updated-at={new Date(note.updatedAt).toISOString()}
   >
     <EditorHeader note={note} categories={categories} isPublished={isPublished} />
     <EditorCanvas note={note} initialContentHtml={initialContentHtml} />

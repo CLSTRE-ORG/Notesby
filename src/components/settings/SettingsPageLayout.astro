@@ -1,0 +1,104 @@
+---
+// File: src/components/settings/SettingsPageLayout.astro
+// ============================================================
+// Notesby — Shared Individual Settings Page Shell
+// Wraps a single settings section with navigation, back breadcrumb,
+// focused hero, form persistence, section switcher footer, and save bar.
+// ============================================================
+
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/Icon.astro';
+import PortalToast from '@/components/PortalToast.astro';
+import SettingsNav from '@/components/settings/SettingsNav.astro';
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.astro';
+import {
+  SETTINGS_SECTIONS,
+  getSettingsSection,
+  type SettingsSectionId,
+} from '@/components/settings/settings-registry';
+import { ROUTES } from '@/links';
+
+interface Props {
+  sectionId: SettingsSectionId;
+}
+
+const { sectionId } = Astro.props;
+const section = getSettingsSection(sectionId);
+const currentIndex = SETTINGS_SECTIONS.findIndex((s) => s.id === sectionId);
+const prevSection = currentIndex > 0 ? SETTINGS_SECTIONS[currentIndex - 1] : null;
+const nextSection =
+  currentIndex >= 0 && currentIndex < SETTINGS_SECTIONS.length - 1
+    ? SETTINGS_SECTIONS[currentIndex + 1]
+    : null;
+---
+
+<BaseLayout
+  title={`${section.title} — Settings — Notesby Studio`}
+  hideNav={true}
+  hideFooter={true}
+  hidePopup={true}
+>
+  <PortalToast />
+  <div class="settings-layout">
+    <SettingsNav activeSection={section.id} />
+
+    <main class="settings-main">
+      <div class="settings-container">
+        <div class="settings-breadcrumb">
+          <a href={ROUTES.ADMIN.SETTINGS} class="settings-breadcrumb__back">
+            <Icon name="arrow-left" size={13} />
+            <span>All Settings</span>
+          </a>
+          <span class="settings-breadcrumb__sep" aria-hidden="true">
+            /
+          </span>
+          <span class="settings-breadcrumb__current">{section.shortTitle}</span>
+        </div>
+
+        <div class="settings-hero settings-hero--compact">
+          <div class="settings-hero__badge">{section.badge}</div>
+          <h1 class="settings-hero__title">{section.title}</h1>
+          <p class="settings-hero__subtitle">{section.description}</p>
+        </div>
+
+        <form id="settings-form" class="settings-form">
+          <slot />
+          <SettingsSaveBar />
+        </form>
+
+        <nav class="settings-pager" aria-label="Settings pagination">
+          {prevSection ? (
+            <a href={prevSection.href} class="settings-pager__link settings-pager__link--prev">
+              <span class="settings-pager__meta">
+                <Icon name="arrow-left" size={12} />
+                <span>Previous</span>
+              </span>
+              <span class="settings-pager__title">{prevSection.shortTitle}</span>
+            </a>
+          ) : (
+            <div />
+          )}
+
+          {nextSection && (
+            <a href={nextSection.href} class="settings-pager__link settings-pager__link--next">
+              <span class="settings-pager__meta">
+                <span>Next</span>
+                <Icon name="arrow-right" size={12} />
+              </span>
+              <span class="settings-pager__title">{nextSection.shortTitle}</span>
+            </a>
+          )}
+        </nav>
+      </div>
+    </main>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initSettingsClient } from '@/components/settings/settings-client';
+  initSettingsClient();
+</script>
+
+<style is:global lang="scss">
+  @use '@/styles/components/settings';
+</style>

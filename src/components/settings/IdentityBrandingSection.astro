@@ -91,10 +91,10 @@ const currentLogoDisplay = settings.customLogo || settings.siteLogo;
         <div class="media-upload-preview-wrap media-upload-preview-wrap--square">
           <img
             id="avatar-preview"
-            src={settings.authorAvatar}
+            src={settings.authorAvatar || '/images/notesby-mark.png'}
             alt="Author Avatar"
             class="media-upload-img media-upload-img--avatar"
-            data-fallback="/images/avatar-placeholder.svg"
+            data-fallback="/images/notesby-mark.png"
           />
           <div id="avatar-loading" class="media-upload-loading" style="display: none;">
             <div class="upload-mini-spinner"></div>
@@ -128,7 +128,7 @@ const currentLogoDisplay = settings.customLogo || settings.siteLogo;
             src={currentLogoDisplay}
             alt="Site Logo"
             class="media-upload-img media-upload-img--logo"
-            data-fallback="/images/notesby-logo-black.svg"
+            data-fallback="/images/notesby-mark.png"
           />
           <div id="logo-loading" class="media-upload-loading" style="display: none;">
             <div class="upload-mini-spinner"></div>

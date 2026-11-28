@@ -8,9 +8,11 @@
 
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Icon from '@/components/Icon.astro';
+import SettingsDropdown from '@/components/settings/SettingsDropdown.astro';
 import WritingGuideModal from '@/components/WritingGuideModal.astro';
 import PortalToast from '@/components/PortalToast.astro';
-import { listNotesByAuthor } from '@/lib/notes';
+import { listNotesForUser } from '@/lib/notes';
+import { getSiteSettings, DEFAULT_BRAND_MARK } from '@/lib/settings';
 import { ROUTES } from '@/links';
 
 export const prerender = false;
@@ -20,7 +22,12 @@ if (!user) {
   return Astro.redirect(ROUTES.ADMIN.LOGIN);
 }
 
-const userNotes = await listNotesByAuthor(user.id);
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+
+const [userNotes, settings] = await Promise.all([
+  listNotesForUser(user.id, user.role),
+  getSiteSettings(),
+]);
 ---
 
 <BaseLayout title="Studio Portal — Notesby" hideNav={true} hideFooter={true} hidePopup={true}>
@@ -31,14 +38,9 @@ const userNotes = await listNotesByAuthor(user.id);
       <div class="portal-nav__container">
         <a href={ROUTES.ADMIN.ROOT} class="portal-brand" aria-label="Go to Dashboard">
           <img
-            src="/images/notesby-logo-black.svg"
-            alt="Notesby"
-            class="portal-brand__logo portal-brand__logo--light"
-          />
-          <img
-            src="/images/notesby-logo-white.svg"
-            alt="Notesby"
-            class="portal-brand__logo portal-brand__logo--dark"
+            src={settings.siteLogo || DEFAULT_BRAND_MARK}
+            alt={settings.siteTitle}
+            class="portal-brand__logo"
           />
           <span class="portal-brand__name">Studio</span>
         </a>
@@ -54,17 +56,16 @@ const userNotes = await listNotesByAuthor(user.id);
             <Icon name="book-open" size={15} />
             <span>Guide</span>
           </button>
-          <a href={ROUTES.ADMIN.SETTINGS} class="portal-nav__link" title="Publication Settings">
-            <Icon name="settings" size={14} />
-            <span>Settings</span>
-          </a>
+          <SettingsDropdown label="Settings" />
           <a href={ROUTES.HOME} class="portal-nav__link" target="_blank" rel="noopener noreferrer">
             <span>View Live Site</span>
             <Icon name="external-link" size={14} />
           </a>
-          <a href={ROUTES.API.LOGOUT} class="portal-nav__btn-logout">
-            Sign Out
-          </a>
+          <form method="post" action={ROUTES.API.LOGOUT} class="portal-nav__logout-form">
+            <button type="submit" class="portal-nav__btn-logout">
+              Sign Out
+            </button>
+          </form>
         </div>
       </div>
     </header>
@@ -252,6 +253,15 @@ const userNotes = await listNotesByAuthor(user.id);
                         <a href={ROUTES.ADMIN.EDIT_NOTE(n.id)} class="portal-table__edit-btn">
                           Edit
                         </a>
+                        <button
+                          type="button"
+                          class="portal-table__action-btn portal-table__action-btn--delete"
+                          data-delete-note-id={n.id}
+                          data-note-title={n.title}
+                          title="Delete note permanently"
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   ))}

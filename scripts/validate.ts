@@ -80,6 +80,38 @@ if (!Array.isArray(notesConfig.navLinks) || notesConfig.navLinks.length === 0) {
   }
 }
 
+// --- Changelog integrity (keeps release notes honest for GitHub releases/tags) ---
+{
+  const changelogPath = path.join(process.cwd(), 'CHANGELOG.md');
+  const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf-8')) as {
+    version: string;
+  };
+  if (!fs.existsSync(changelogPath)) {
+    fail('CHANGELOG.md is missing.');
+  } else {
+    const errorsBefore = errorCount;
+    const log = fs.readFileSync(changelogPath, 'utf-8');
+    const versions = [...log.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1]);
+    if (!/^## \[Unreleased\]/m.test(log)) {
+      fail('CHANGELOG.md must contain a "## [Unreleased]" section for pending changes.');
+    }
+    if (!versions.includes(pkg.version)) {
+      fail(
+        `package.json version ${pkg.version} has no "## [${pkg.version}]" heading in CHANGELOG.md. Add it when you release.`
+      );
+    }
+    const missingLinks = versions.filter(
+      (v) => !new RegExp(`^\\[${v.replace(/\./g, '\\.')}\\]:`, 'm').test(log)
+    );
+    if (missingLinks.length > 0) {
+      fail(`CHANGELOG.md is missing link references for: ${missingLinks.join(', ')}.`);
+    }
+    if (errorCount === errorsBefore) {
+      pass(`Changelog valid (latest ${versions[0] ?? 'n/a'}, package.json ${pkg.version})`);
+    }
+  }
+}
+
 // ============================================================
 // Phase 2: Route & Link Registry Integrity
 // ============================================================

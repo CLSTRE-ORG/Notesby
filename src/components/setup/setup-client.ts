@@ -1,4 +1,5 @@
 import checkSvg from '@/assets/icons/check.svg?raw';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-policy';
 import xSvg from '@/assets/icons/x.svg?raw';
 import loaderSvg from '@/assets/icons/loader.svg?raw';
 
@@ -200,7 +201,7 @@ export function initSetupWizard() {
   // ─────────────────────────────────────────────────────────────
   function scorePassword(pw: string): { score: number; label: string } {
     let score = 0;
-    if (pw.length >= 8) score++;
+    if (pw.length >= MIN_PASSWORD_LENGTH) score++;
     if (pw.length >= 12) score++;
     if (/[A-Z]/.test(pw)) score++;
     if (/[0-9]/.test(pw)) score++;
@@ -258,8 +259,9 @@ export function initSetupWizard() {
       if (errBox) errBox.style.display = 'flex';
       return;
     }
-    if (pw.length < 8) {
-      if (errMsg) errMsg.textContent = 'Password must be at least 8 characters.';
+    if (pw.length < MIN_PASSWORD_LENGTH) {
+      if (errMsg)
+        errMsg.textContent = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
       if (errBox) errBox.style.display = 'flex';
       return;
     }

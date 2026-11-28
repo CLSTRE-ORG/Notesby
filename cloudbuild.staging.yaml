@@ -64,7 +64,9 @@ steps:
       # Secrets injected from Secret Manager with STAGING_ prefix
       # DATABASE_URL resolves to Supabase postgres:// connection string
       - '--update-secrets=DATABASE_URL=${_ENV}_DATABASE_URL:latest,SESSION_SECRET=${_ENV}_SESSION_SECRET:latest,GCS_BUCKET_NAME=${_ENV}_GCS_BUCKET_NAME:latest'
-      - '--set-env-vars=NODE_ENV=production,HOST=0.0.0.0'
+      # APP_ENV=staging forces noindex/nofollow + Disallow-all robots.txt + no sitemap on this service.
+      # --update-env-vars MERGES with existing variables (--set-env-vars would wipe any set in the console).
+      - '--update-env-vars=NODE_ENV=production,HOST=0.0.0.0,APP_ENV=staging'
     waitFor: ['Push Image']
 
   # Step 4: Print staging URL

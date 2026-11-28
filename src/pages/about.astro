@@ -8,10 +8,15 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getSiteSettings } from '@/lib/settings';
 import { EXTERNAL_LINKS } from '@/links';
+import { renderMarkdown } from '@/lib/markdown';
 
 export const prerender = false;
 
 const settings = await getSiteSettings();
+const aboutHtml = renderMarkdown(settings.aboutText || '');
+const hasCustomAboutSections = /^#{1,3}\s+/m.test(settings.aboutText || '');
+const hasTwitter = Boolean(settings.twitterUrl && settings.twitterUrl.trim() !== '');
+const hasEmail = Boolean(settings.contactEmail && settings.contactEmail.trim() !== '');
 ---
 
 <BaseLayout title={`About — ${settings.siteTitle}`}>
@@ -19,53 +24,74 @@ const settings = await getSiteSettings();
     <h1 class="about-page__title">About</h1>
 
     <div class="prose-editorial">
-      <p>
-        Welcome to <strong>{settings.siteTitle}</strong>, a personal space for essays, working
-        notes, and considered perspectives.
-      </p>
+      <Fragment set:html={aboutHtml} />
 
-      <h2>Philosophy</h2>
-      <p>
-        Writing helps clarify what we think and why. Most platforms push for quick reactions and
-        endless scrolling, so this site takes a simpler approach: clean typography, no tracking
-        popups, and room to sit with an idea from start to finish.
-      </p>
+      {!hasCustomAboutSections && (
+        <>
+          <h2>Philosophy</h2>
+          <p>
+            Writing helps clarify what we think and why. Most platforms push for quick reactions and
+            endless scrolling, so this site takes a simpler approach: clean typography, no tracking
+            popups, and room to sit with an idea from start to finish.
+          </p>
 
-      <h2>The Platform</h2>
-      <p>
-        This site runs on <strong>Notesby</strong>, an open-source publishing engine created by{' '}
-        <a href={EXTERNAL_LINKS.AUTHOR} target="_blank" rel="noopener noreferrer">
-          Xavier Lawrence
-        </a>{' '}
-        as part of the{' '}
-        <a href={EXTERNAL_LINKS.CLSTRE} target="_blank" rel="noopener noreferrer">
-          CLSTRE
-        </a>{' '}
-        ecosystem. It gives writers full ownership of their content, their data, and their reading
-        experience.
-      </p>
+          <h2>The Platform</h2>
+          <p>
+            This site runs on <strong>Notesby</strong>, an open-source publishing engine created by{' '}
+            <a href={EXTERNAL_LINKS.AUTHOR} target="_blank" rel="noopener noreferrer">
+              Xavier Lawrence
+            </a>{' '}
+            as part of the{' '}
+            <a href={EXTERNAL_LINKS.CLSTRE} target="_blank" rel="noopener noreferrer">
+              CLSTRE
+            </a>{' '}
+            ecosystem. It gives writers full ownership of their content, their data, and their
+            reading experience.
+          </p>
 
-      <p>
-        The source code is open and available on{' '}
-        <a
-          href={settings.githubUrl || EXTERNAL_LINKS.REPOSITORY}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub
-        </a>
-        .
-      </p>
+          <p>
+            The source code is open and available on{' '}
+            <a
+              href={settings.githubUrl || EXTERNAL_LINKS.REPOSITORY}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+            .
+          </p>
+        </>
+      )}
 
-      <h2>Connect</h2>
-      <p>
-        You can reach out via <a href={`mailto:${settings.contactEmail}`}>email</a> or follow
-        updates on{' '}
-        <a href={settings.twitterUrl} target="_blank" rel="noopener noreferrer">
-          X
-        </a>
-        .
-      </p>
+      {(hasEmail || hasTwitter) && (
+        <>
+          <h2>Connect</h2>
+          <p>
+            {hasEmail && hasTwitter ? (
+              <>
+                You can reach out via <a href={`mailto:${settings.contactEmail}`}>email</a> or
+                follow updates on{' '}
+                <a href={settings.twitterUrl} target="_blank" rel="noopener noreferrer">
+                  X
+                </a>
+                .
+              </>
+            ) : hasEmail ? (
+              <>
+                You can reach out via <a href={`mailto:${settings.contactEmail}`}>email</a>.
+              </>
+            ) : (
+              <>
+                Follow updates on{' '}
+                <a href={settings.twitterUrl} target="_blank" rel="noopener noreferrer">
+                  X
+                </a>
+                .
+              </>
+            )}
+          </p>
+        </>
+      )}
     </div>
   </div>
 </BaseLayout>

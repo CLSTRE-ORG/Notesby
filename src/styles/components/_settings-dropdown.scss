@@ -1,0 +1,164 @@
+// File: src/styles/components/_settings-dropdown.scss
+// ============================================================
+// Notesby — Settings Quick-Switch Dropdown Styles
+// Shared across the Portal Dashboard nav and Settings nav.
+// ============================================================
+
+@use '@/styles/abstracts' as ui;
+
+.settings-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+
+  &__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2xs-plus, #{ui.$spacing-2xs-plus});
+    padding: var(--spacing-2xs, #{ui.$spacing-2xs}) var(--spacing-sm, #{ui.$spacing-sm});
+    font-family: var(--font-family-base, #{ui.$font-family-base});
+    font-size: var(--font-size-xs, #{ui.$font-size-xs});
+    font-weight: ui.$font-weight-medium;
+    line-height: 1;
+    color: var(--text-secondary, #{ui.$text-secondary-light});
+    background-color: var(--surface-color, #{ui.$surface-light});
+    border: var(--border-width-base, #{ui.$border-width-base}) solid
+      var(--border-color, #{ui.$border-light});
+    border-radius: var(--border-radius-xs, #{ui.$border-radius-xs});
+    cursor: pointer;
+    transition: all ui.$transition-fast;
+
+    svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    &:hover,
+    &:focus-visible {
+      outline: none;
+      border-color: var(--accent-color, #{ui.$primary-accent});
+      color: var(--accent-color, #{ui.$primary-accent});
+    }
+  }
+
+  &__label {
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  &__caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(90deg);
+    transition: transform ui.$transition-fast;
+    opacity: 0.75;
+  }
+
+  &.is-open {
+    .settings-dropdown__trigger {
+      border-color: var(--accent-color, #{ui.$primary-accent});
+      color: var(--accent-color, #{ui.$primary-accent});
+    }
+
+    .settings-dropdown__caret {
+      transform: rotate(-90deg);
+    }
+
+    .settings-dropdown__menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+  }
+
+  &__menu {
+    position: absolute;
+    top: calc(100% + var(--spacing-xs, #{ui.$spacing-xs}));
+    right: 0;
+    min-width: 224px;
+    padding: var(--spacing-2xs-plus, #{ui.$spacing-2xs-plus});
+    background-color: var(--surface-color, #{ui.$surface-light});
+    border: var(--border-width-base, #{ui.$border-width-base}) solid
+      var(--border-color, #{ui.$border-light});
+    border-radius: var(--border-radius-md, #{ui.$border-radius-md});
+    box-shadow: var(--shadow-lg, #{ui.$shadow-lg});
+    z-index: 120;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition:
+      opacity ui.$transition-fast,
+      transform ui.$transition-fast,
+      visibility ui.$transition-fast;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs, #{ui.$spacing-xs});
+    padding: var(--spacing-xs, #{ui.$spacing-xs}) var(--spacing-sm, #{ui.$spacing-sm});
+    border-radius: var(--border-radius-sm, #{ui.$border-radius-sm});
+    font-family: var(--font-family-base, #{ui.$font-family-base});
+    font-size: var(--font-size-xs, #{ui.$font-size-xs});
+    font-weight: ui.$font-weight-medium;
+    color: var(--text-secondary, #{ui.$text-secondary-light});
+    text-decoration: none;
+    transition:
+      background-color ui.$transition-fast,
+      color ui.$transition-fast;
+
+    &:hover {
+      background-color: var(--tag-bg, #{ui.$tag-bg-light});
+      color: var(--text-primary, #{ui.$text-primary-light});
+    }
+
+    &.is-active {
+      background-color: var(--accent-light, #{ui.$primary-accent-light});
+      color: var(--accent-color, #{ui.$primary-accent});
+      font-weight: ui.$font-weight-semibold;
+
+      .settings-dropdown__item-icon {
+        color: var(--accent-color, #{ui.$primary-accent});
+      }
+    }
+
+    &--overview {
+      font-weight: ui.$font-weight-semibold;
+      color: var(--text-primary, #{ui.$text-primary-light});
+    }
+  }
+
+  &__item-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted, #{ui.$text-muted-light});
+    flex-shrink: 0;
+
+    svg {
+      display: block;
+    }
+  }
+
+  &__item-text {
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  &__active-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--border-radius-full, #{ui.$border-radius-full});
+    background-color: var(--accent-color, #{ui.$primary-accent});
+    flex-shrink: 0;
+  }
+
+  &__divider {
+    height: var(--border-width-base, #{ui.$border-width-base});
+    background-color: var(--border-subtle, #{ui.$border-subtle-light});
+    margin: var(--spacing-2xs-plus, #{ui.$spacing-2xs-plus}) var(--spacing-xs, #{ui.$spacing-xs});
+  }
+}
